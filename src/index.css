@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --paper: #f3f5f8;
+  --sheet: #ffffff;
+  --sheet-subtle: #f8fafc;
+  --ink: #131b2b;
+  --ink-soft: #546075;
+  --rule: #dce2eb;
+  --accent: #1e3f98;
+  --accent-ink: #ffffff;
+  --accent-wash: #e8eefb;
+  --rise: #b8430f;
+  --rise-wash: #fdf0e9;
+  --gain: #0d7457;
+  --gain-wash: #e4f4ed;
+  --error: #b42318;
+  --track: #e6ebf2;
+}
+
+.dark {
+  --paper: #0d121b;
+  --sheet: #151c28;
+  --sheet-subtle: #1b2333;
+  --ink: #e8edf5;
+  --ink-soft: #9aa5b8;
+  --rule: #283244;
+  --accent: #8da6ff;
+  --accent-ink: #0b1430;
+  --accent-wash: #1d2745;
+  --rise: #ff9b66;
+  --rise-wash: #382217;
+  --gain: #5fd1a6;
+  --gain-wash: #142f28;
+  --error: #ff8a7a;
+  --track: #222b3b;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--paper);
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-num {
+  font-family: "IBM Plex Mono", "IBM Plex Sans KR", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+.text-pretty {
+  text-wrap: pretty;
+}
+
+.keep-all {
+  word-break: keep-all;
+}

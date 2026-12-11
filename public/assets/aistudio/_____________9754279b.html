@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>심뇌혈관 치료비 계산기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 암 치료비 계산기와 같은 한 열 상담 도구: 고객 상황 → 치료 과정 → 가입 보험 → 결과(한 줄 결론 → 정산서 → 치료별 영수증 → 못 채우는 이유 → 표). 아래 고정 띠에 부족액 */
+:root {
+  --paper: #f1f4f8;
+  --sheet: #ffffff;
+  --ink: #141c2b;
+  --ink-soft: #576074;
+  --rule: #dbe1ea;
+  --accent: #23439e;
+  --accent-ink: #ffffff;
+  --accent-wash: #e6ebf7;
+  --rise: #b8430f;
+  --rise-wash: #fbece3;
+  --gain: #0d7457;
+  --gain-wash: #e1f2ea;
+  --error: #b42318;
+  --track: #e8ecf2;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f131b; --sheet: #171c27; --ink: #e7ebf3; --ink-soft: #9aa3b6; --rule: #2a3142;
+    --accent: #8fa8ff; --accent-ink: #0c1530; --accent-wash: #1e2848; --rise: #ff9b66; --rise-wash: #3a2418;
+    --gain: #5fd1a6; --gain-wash: #15302a; --error: #ff8a7a; --track: #232a39; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f131b; --sheet: #171c27; --ink: #e7ebf3; --ink-soft: #9aa3b6; --rule: #2a3142;
+  --accent: #8fa8ff; --accent-ink: #0c1530; --accent-wash: #1e2848; --rise: #ff9b66; --rise-wash: #3a2418;
+  --gain: #5fd1a6; --gain-wash: #15302a; --error: #ff8a7a; --track: #232a39; color-scheme: dark;
+}
+html, body { background: var(--paper); }
+body {
+  margin: 0; color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) calc(96px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+[hidden] { display: none !important; }
+main { max-width: 520px; margin: 0 auto; display: grid; gap: 14px; }
+main > *, .card > * { min-width: 0; }
+.num, table, .tc-cost { font-variant-numeric: tabular-nums; }
+header.top { padding-top: 18px; display: grid; gap: 4px; }
+h1 { font-size: 22px; line-height: 1.3; margin: 0; text-wrap: balance; }
+.top p { margin: 0; color: var(--ink-soft); font-size: 14px; word-break: keep-all; }
+
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; display: grid; gap: 14px; }
+h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-soft); margin: 0; display: flex; align-items: baseline; gap: 8px; }
+h2 .step { color: var(--accent); }
+h3 { font-size: 15px; margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+h3 small { font-size: 13px; color: var(--ink-soft); font-weight: 500; }
+
+.fields { display: grid; gap: 12px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.field { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.field > label, .lbl { font-size: 13px; color: var(--ink-soft); font-weight: 600; word-break: keep-all; }
+.inwrap { display: flex; align-items: center; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; min-width: 0; }
+.inwrap:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.inwrap input, .inwrap select { font: 600 17px/1.3 var(--font-body); color: var(--ink); background: transparent; border: 0; outline: 0; padding: 9px 4px 9px 12px; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.inwrap select { padding-right: 8px; font-size: 15px; }
+.inwrap .unit { padding-right: 12px; color: var(--ink-soft); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.field.invalid .inwrap, .inwrap.bad { border-color: var(--error); }
+.hint { font-size: 13px; color: var(--ink-soft); margin: 0; word-break: keep-all; }
+
+.seg { display: flex; border: 1px solid var(--rule); border-radius: 10px; padding: 3px; gap: 3px; background: var(--paper); }
+.seg button { flex: 1; white-space: nowrap; font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 7px; background: transparent; color: var(--ink-soft); padding: 7px 4px; cursor: pointer; min-width: 0; }
+.seg button[aria-pressed="true"] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.seg.sm button { font-size: 13px; padding: 5px 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.inwrap input:focus-visible, .inwrap select:focus-visible { outline: none; }
+.btn { font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.link { border: 0; background: transparent; color: var(--accent); padding: 4px 2px; }
+.btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.phase { display: grid; gap: 8px; }
+.tlist { display: grid; gap: 8px; }
+.tcard { border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.tc-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.tc-name { font-weight: 600; word-break: keep-all; }
+.tc-cost { font-weight: 700; text-align: right; white-space: nowrap; }
+.tc-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-left: 32px; }
+.tag { font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 7px; background: var(--paper); color: var(--ink-soft); white-space: nowrap; }
+.tag.n { background: var(--rise-wash); color: var(--rise); }
+.tag.g { background: var(--gain-wash); color: var(--gain); }
+.tc-meta .btn.link { margin-left: auto; font-size: 13px; }
+.tc-panel { display: grid; gap: 10px; padding: 10px 0 4px 32px; border-top: 1px dashed var(--rule); margin-top: 4px; }
+.tc-src { font-size: 12px; color: var(--ink-soft); margin: 0; word-break: keep-all; }
+.tc-no { width: 22px; height: 22px; border-radius: 50%; background: var(--accent-wash); color: var(--accent); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+
+details.grp { border: 1px solid var(--rule); border-radius: 12px; }
+details.grp > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 600; }
+details.grp > summary::-webkit-details-marker { display: none; }
+details.grp > summary::after { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--ink-soft); border-bottom: 2px solid var(--ink-soft); transform: rotate(45deg); margin: -4px 4px 0 0; flex: none; }
+details.grp[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+details.grp > summary .cnt { margin-left: auto; font-size: 13px; color: var(--ink-soft); font-weight: 500; white-space: nowrap; }
+details.grp > summary .cnt.on { color: var(--accent); font-weight: 600; }
+.grp-body { padding: 0 14px 14px; display: grid; gap: 12px; }
+.mrow { display: grid; grid-template-columns: 1fr 112px; gap: 8px; align-items: end; }
+.mrow .seg { height: 41px; box-sizing: border-box; }
+.sub { display: grid; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--paper); }
+.sub .inwrap { background: var(--sheet); }
+details.more > summary { cursor: pointer; font-size: 14px; color: var(--accent); font-weight: 600; }
+details.more[open] > summary { margin-bottom: 10px; }
+.spitem { display: grid; }
+.sp-stat { font-size: 12px; margin: 4px 0 0; color: var(--ink-soft); word-break: keep-all; }
+.sp-stat.on { color: var(--gain); font-weight: 600; }
+.sp-stat.off { color: var(--rise); font-weight: 600; }
+
+.answer { background: var(--accent-wash); border: 0; }
+.answer.short { background: var(--rise-wash); }
+.answer.ok { background: var(--gain-wash); }
+.tl { margin-top: 14px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+.tl-h { margin: 0 0 8px; font-size: 15px; }
+.tl-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.tl-c { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; border-radius: 6px; background: var(--sheet); border: 1px dashed var(--rule); color: var(--ink-soft); }
+.tl-c .tl-y { font-size: 13px; font-weight: 600; line-height: 1.2; }
+.tl-c .tl-t { font-size: 11px; line-height: 1.2; min-height: 13px; }
+.tl-c.first, .tl-c.recur { background: var(--rise); border: 1px solid var(--rise); color: var(--sheet); }
+.tl-c.recur { background: color-mix(in srgb, var(--rise) 75%, var(--sheet)); }
+.tl-c.cost { background: var(--rise-wash); border: 1px solid var(--rise); color: var(--rise); }
+.tl-span { margin-top: 5px; height: 22px; position: relative; border: 2px solid var(--accent); border-top: 0; border-radius: 0 0 6px 6px; }
+.tl-span span { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); white-space: nowrap; background: var(--accent-wash); padding: 0 6px; font-size: 12px; color: var(--accent); font-weight: 600; }
+.answer.short .tl-span span { background: var(--rise-wash); } .answer.ok .tl-span span { background: var(--gain-wash); }
+.tl-list { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
+.tl-note { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
+.say { font-size: 20px; line-height: 1.45; font-weight: 600; margin: 0; word-break: keep-all; text-wrap: pretty; }
+.say strong { font-weight: 700; color: var(--accent); }
+.say strong.rise { color: var(--rise); }
+.say strong.gain { color: var(--gain); }
+.nw { white-space: nowrap; }
+.more { margin: 0; font-size: 15px; word-break: keep-all; }
+.more strong { font-weight: 700; }
+
+.why { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.why li { padding-left: 14px; border-left: 3px solid var(--rise); font-size: 15px; word-break: keep-all; }
+.why li.good { border-left-color: var(--gain); }
+.why li strong { white-space: nowrap; }
+
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 7px 4px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; color: var(--ink-soft); font-weight: 600; white-space: normal; word-break: keep-all; }
+tr.grp td { color: var(--ink); font-weight: 700; padding-top: 12px; }
+tr.sum td { font-weight: 700; color: var(--ink); border-bottom: 0; }
+tr.gaprow td { font-weight: 700; color: var(--rise); border-bottom: 0; }
+tr.gaprow.ok td { color: var(--gain); }
+
+.status { font-size: 14px; color: var(--gain); min-height: 20px; margin: 0; }
+.status.error { color: var(--error); }
+textarea.copyarea { width: 100%; box-sizing: border-box; min-height: 160px; font: 14px/1.5 var(--font-body); color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 10px; }
+.foot { font-size: 13px; color: var(--ink-soft); display: grid; gap: 10px; }
+.foot h2 { color: var(--ink); }
+.foot ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; word-break: keep-all; }
+.foot a { color: var(--accent); }
+
+.procrow { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: start; }
+.procrow .lbl { padding-top: 6px; }
+.chips.sm .chip { font-size: 13px; padding: 5px 10px; }
+.phase h3 { padding-top: 4px; }
+.phase + .phase { border-top: 1px solid var(--rule); padding-top: 12px; }
+.proc { display: grid; gap: 8px; }
+
+.bill { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 15px; }
+.bill dt, .bill dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.bill dt { word-break: keep-all; }
+.bill dd { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: 12px; }
+.bill dd.minus { color: var(--gain); }
+.bill dt.tot, .bill dd.tot { border-bottom: 0; border-top: 2px solid var(--ink); font-weight: 700; padding-top: 11px; }
+.bill dd.tot { color: var(--rise); font-size: 19px; }
+.bill dd.tot.ok { color: var(--gain); }
+.bill-note { font-size: 12px; color: var(--ink-soft); margin: 0; }
+
+.rlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--ink-soft); }
+.rlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.rlegend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.ygroup { display: grid; }
+.yearhead { font-size: 13px; font-weight: 700; padding: 7px 10px; background: var(--paper); border-radius: 8px; }
+.rcl { list-style: none; margin: 0; padding: 0; display: grid; }
+.rc { padding: 12px 0; border-bottom: 1px solid var(--rule); display: grid; gap: 6px; }
+.rc:last-child { border-bottom: 0; }
+.rc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rc-name { font-weight: 700; word-break: keep-all; }
+.rc-mine { color: var(--rise); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rc-mine.zero { color: var(--gain); }
+.rc-sub, .rc-note { font-size: 13px; color: var(--ink-soft); margin: 0; word-break: keep-all; }
+.rbar { display: flex; height: 12px; border-radius: 4px; overflow: hidden; background: var(--track); }
+.c-nhis { background: var(--ink-soft); opacity: 0.4; }
+.c-sil { background: var(--accent); }
+.c-mine { background: var(--rise); }
+.rc-lump { display: grid; gap: 4px; }
+.rc-lbl { font-size: 12px; color: var(--ink-soft); }
+.chipl { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; padding: 0; list-style: none; }
+.chipl li { font-size: 12px; font-weight: 600; background: var(--accent-wash); color: var(--accent); border-radius: 6px; padding: 3px 8px; }
+.chipl li.miss { background: transparent; color: var(--ink-soft); font-weight: 500; border: 1px dashed var(--ink-soft); }
+.chipl li.scope { background: var(--rise-wash); color: var(--rise); font-weight: 600; border: 0; }
+.chipl li.try { padding: 0; border-color: var(--accent); }
+.chipl li.try button { font: inherit; font-size: 12px; font-weight: 600; color: var(--accent); background: transparent; border: 0; padding: 3px 8px; cursor: pointer; }
+.tryed { display: grid; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--accent-wash); }
+.tryed label { font-size: 13px; font-weight: 600; }
+.tryed .inwrap { background: var(--sheet); }
+.tryres { font-size: 14px; margin: 0; font-weight: 600; word-break: keep-all; }
+
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--sheet); border-top: 1px solid var(--rule);
+  padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.dock-in { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; }
+.dock .d1 { font-size: 13px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dock .d2 { font-size: 17px; font-weight: 700; color: var(--rise); white-space: nowrap; }
+.dock .d2.ok { color: var(--gain); }
+.dock .btn { grid-row: 1 / 3; grid-column: 2; }
+
+/* 숫자로 먼저 보기 */
+.facts { gap: 16px; }
+.facts .lead { font-size: 17px; font-weight: 700; margin: 0; word-break: keep-all; text-wrap: balance; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile { background: var(--paper); border-radius: 12px; padding: 10px; display: grid; gap: 2px; align-content: start; }
+.tile b { font-size: 19px; line-height: 1.2; color: var(--rise); word-break: keep-all; }
+.tile span { font-size: 13px; line-height: 1.35; word-break: keep-all; }
+.tile small { font-size: 11px; color: var(--ink-soft); word-break: keep-all; }
+.fblock { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.fblock h3 { font-size: 15px; display: block; }
+.brow { display: grid; gap: 3px; }
+.brow .bl { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.brow .bl span { word-break: keep-all; }
+.brow .bl b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+.bar.hot i { background: var(--rise); }
+.stack { display: flex; height: 26px; border-radius: 8px; overflow: hidden; font-size: 12px; font-weight: 700; color: #fff; }
+.stack div { display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: hidden; }
+.stack .s1 { background: var(--rise); }
+.stack .s2 { background: var(--accent); }
+.fnote { font-size: 14px; margin: 0; word-break: keep-all; }
+.fsrc { font-size: 11px; color: var(--ink-soft); margin: 0; word-break: keep-all; }
+@media (max-width: 400px) { .tiles { grid-template-columns: 1fr; } .tile { grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; } .tile small { grid-column: 1 / -1; } }
+@media (max-width: 360px) { .row2 { grid-template-columns: 1fr; } .mrow { grid-template-columns: 1fr 100px; } .procrow { grid-template-columns: 1fr; gap: 4px; } .procrow .lbl { padding-top: 0; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>심뇌혈관 치료비 계산기</h1>
+    <p>뇌졸중·심장질환이 생긴 날부터 10년을 지켜보며, 첫 치료와 재발 치료에 드는 돈과 가입한 보험으로 받을 돈을 비교합니다. 10년은 치료받는 기간이 아니라 재발에 대비해 지켜보는 기간입니다. 숫자는 건강보험 통계와 보도된 병원 비용 기준이며, 실제는 병원과 약관에 따라 다릅니다.</p>
+  </header>
+
+  <!-- ⓪ 숫자로 먼저 보기 -->
+  <section class="card facts" id="sec-facts" aria-labelledby="h-facts">
+    <h2 id="h-facts"><span class="step">먼저</span>2대질환, 숫자로 먼저 보기</h2>
+    <div class="seg" role="group" aria-label="질환 분류" id="factSeg">
+      <button type="button" data-ftab="brain" aria-pressed="true">뇌혈관질환</button>
+      <button type="button" data-ftab="heart" aria-pressed="false">심장질환</button>
+    </div>
+    <div id="factBody"></div>
+  </section>
+
+  <!-- ① 고객 상황 -->
+  <section class="card" id="sec-situ" aria-labelledby="h-situ">
+    <h2 id="h-situ"><span class="step">1</span>고객 상황</h2>
+    <div class="field">
+      <span class="lbl" id="lbl-dis">질환</span>
+      <div class="chips" id="disChips" role="group" aria-labelledby="lbl-dis"></div>
+      <p class="hint" id="disHint"></p>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <span class="lbl" id="lbl-recur">재발</span>
+        <div class="seg" role="group" aria-labelledby="lbl-recur" id="recurSeg">
+          <button type="button" data-recur="1" aria-pressed="true">가정함</button>
+          <button type="button" data-recur="0" aria-pressed="false">안 함</button>
+        </div>
+      </div>
+      <div class="field" id="recurYearField">
+        <label for="recurYear">재발 시점</label>
+        <div class="inwrap"><select id="recurYear">
+          <option value="2">2년 차</option><option value="3" selected>3년 차</option><option value="4">4년 차</option><option value="5">5년 차</option>
+        </select></div>
+      </div>
+    </div>
+    <div class="field">
+      <label for="capIdx">건강보험료 기준 소득 구간</label>
+      <div class="inwrap"><select id="capIdx"></select></div>
+      <p class="hint" id="capHint"></p>
+    </div>
+    <div class="field">
+      <label for="careSel">입원할 때 간병</label>
+      <div class="inwrap"><select id="careSel">
+        <option value="150000" selected>간병인 고용 · 하루 15만 원</option>
+        <option value="23000">간호간병통합병동 · 하루 2.3만 원</option>
+        <option value="0">가족이 간병 · 0원</option>
+      </select></div>
+    </div>
+    <div class="field">
+      <label for="monthly">한 달 생활비(소득)</label>
+      <div class="inwrap"><input id="monthly" inputmode="decimal" value="300"><span class="unit">만 원</span></div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="m1">일 못 하는 기간(첫 발병)</label>
+        <div class="inwrap"><input id="m1" inputmode="numeric" value="12"><span class="unit">개월</span></div>
+      </div>
+      <div class="field" id="m2Field">
+        <label for="m2">일 못 하는 기간(재발)</label>
+        <div class="inwrap"><input id="m2" inputmode="numeric" value="6"><span class="unit">개월</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ② 치료 과정 -->
+  <section class="card" id="sec-treat" aria-labelledby="h-treat">
+    <h2 id="h-treat"><span class="step">2</span>치료 과정</h2>
+    <p class="hint">질환을 고르면 중증 기준의 과정이 들어갑니다. 버튼으로 시술과 재활 기간을 바꾸고, 단계마다 '바꾸기'로 비용과 입원일수를 고칠 수 있습니다.</p>
+    <div class="phase" id="phase-first">
+      <h3>첫 발병 <small>1년 차</small></h3>
+      <div class="proc" id="proc-first"></div>
+      <div class="tlist" id="list-first"></div>
+    </div>
+    <div class="phase" id="phase-recur">
+      <h3>재발 <small id="recurLabel">3년 차</small></h3>
+      <div class="proc" id="proc-recur"></div>
+      <div class="tlist" id="list-recur"></div>
+    </div>
+    <div class="btnrow"><button type="button" class="btn link" id="resetCards">이 질환의 기본 과정으로 되돌리기</button></div>
+  </section>
+
+  <!-- ③ 보험 -->
+  <section class="card" id="sec-ins" aria-labelledby="h-ins">
+    <h2 id="h-ins"><span class="step">3</span>가입한 보험</h2>
+    <p class="hint">금액은 증권의 가입금액을 만 원 단위로 넣으세요. 비워 두면 없는 것으로 봅니다.</p>
+
+    <details class="grp" open id="g-silson">
+      <summary>실손의료비<span class="cnt" id="cnt-silson"></span></summary>
+      <div class="grp-body">
+        <div class="seg sm" role="group" aria-label="실손 세대" id="genSeg">
+          <button type="button" data-gen="0" aria-pressed="false">없음</button>
+          <button type="button" data-gen="1" aria-pressed="false">1세대</button>
+          <button type="button" data-gen="2" aria-pressed="false">2세대</button>
+          <button type="button" data-gen="3" aria-pressed="false">3세대</button>
+          <button type="button" data-gen="4" aria-pressed="false">4세대</button>
+          <button type="button" data-gen="5" aria-pressed="true">5세대</button>
+        </div>
+        <p class="hint" id="genHint"></p>
+        <details class="more" id="soMore">
+          <summary>증권 보고 조건 바꾸기</summary>
+          <div class="fields">
+            <div class="row2">
+              <div class="field"><label for="so-rg">급여 자기부담</label><div class="inwrap"><input id="so-rg" data-so="rg" inputmode="decimal"><span class="unit">%</span></div></div>
+              <div class="field"><label for="so-rn">비급여 자기부담</label><div class="inwrap"><input id="so-rn" data-so="rn" inputmode="decimal"><span class="unit">%</span></div></div>
+            </div>
+            <div class="row2">
+              <div class="field"><label for="so-limA" id="lbl-limA">입원 한도(1년)</label><div class="inwrap"><input id="so-limA" data-so="limA" inputmode="decimal"><span class="unit">만 원</span></div></div>
+              <div class="field" id="f-limN"><label for="so-limN">비급여 한도(1년)</label><div class="inwrap"><input id="so-limN" data-so="limN" inputmode="decimal"><span class="unit">만 원</span></div></div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <details class="grp" id="g-dx">
+      <summary>진단비<span class="cnt" id="cnt-dx"></span></summary>
+      <div class="grp-body" id="dxBody">
+        <p class="hint">이름이 비슷해도 받는 질병코드 범위가 다릅니다. 칸 아래에 고른 질환을 받는지 표시됩니다.</p>
+      </div>
+    </details>
+
+    <details class="grp" id="g-fixed">
+      <summary>수술·시술·혈전용해(정액)<span class="cnt" id="cnt-fixed"></span></summary>
+      <div class="grp-body">
+        <div class="spitem">
+          <div class="field"><label for="i-surgCere">뇌혈관질환 수술비(수술·혈관중재술 1회마다)</label><div class="inwrap"><input id="i-surgCere" data-ins="surgCere" inputmode="decimal"><span class="unit">만 원</span></div></div>
+          <p class="sp-stat" id="sp-surgCere"></p>
+        </div>
+        <div class="spitem">
+          <div class="field"><label for="i-surgHeart">허혈성심장질환 수술비(수술·스텐트 1회마다)</label><div class="inwrap"><input id="i-surgHeart" data-ins="surgHeart" inputmode="decimal"><span class="unit">만 원</span></div></div>
+          <p class="sp-stat" id="sp-surgHeart"></p>
+        </div>
+        <div class="spitem">
+          <div class="mrow">
+            <div class="field"><label for="i-thrombo">혈전용해치료비</label><div class="inwrap"><input id="i-thrombo" data-ins="thrombo" inputmode="decimal"><span class="unit">만 원</span></div></div>
+            <div class="seg sm" role="group" aria-label="혈전용해치료비 지급 방식" data-mode="thromboMode"><button type="button" data-v="first" aria-pressed="true">최초</button><button type="button" data-v="yearly" aria-pressed="false">매년</button></div>
+          </div>
+          <p class="sp-stat" id="sp-thrombo"></p>
+        </div>
+      </div>
+    </details>
+
+    <details class="grp" id="g-major">
+      <summary>2대질환 주요치료비<span class="cnt" id="cnt-major"></span></summary>
+      <div class="grp-body">
+        <div class="spitem">
+          <div class="field"><label for="i-major2">2대질환 주요치료비(진단 후 10년, 해마다 1회)</label><div class="inwrap"><input id="i-major2" data-ins="major2" inputmode="decimal"><span class="unit">만 원</span></div></div>
+          <p class="sp-stat" id="sp-major2"></p>
+        </div>
+        <p class="hint">뇌혈관질환(I60~I69)·허혈성심장질환(I20~I25)으로 그해에 수술(혈관중재술 포함), 혈전용해치료, 종합병원 이상 중환자실 치료 중 하나를 받으면 1번 받는 것으로 계산합니다. 재활 입원만 한 해에는 나오지 않습니다.</p>
+      </div>
+    </details>
+
+    <details class="grp" id="g-integ">
+      <summary>통합 심뇌치료비(10억 통장형)<span class="cnt" id="cnt-integ"></span></summary>
+      <div class="grp-body">
+        <div class="seg sm" role="group" aria-label="통합 심뇌치료비 가입 여부" id="integSeg">
+          <button type="button" data-integ="0" aria-pressed="true">없음</button>
+          <button type="button" data-integ="1" aria-pressed="false">가입</button>
+        </div>
+        <div class="fields" id="integFields" hidden>
+          <div class="row2">
+            <div class="field"><label for="ig-total">통합 한도(10년)</label><div class="inwrap"><input id="ig-total" data-ig="total" inputmode="decimal"><span class="unit">만 원</span></div></div>
+            <div class="field"><label for="ig-limit">1년 한도</label><div class="inwrap"><input id="ig-limit" data-ig="limit" inputmode="decimal"><span class="unit">만 원</span></div></div>
+          </div>
+          <div class="sub">
+            <div class="row2">
+              <div class="field"><label for="ig-surg">수술(개두·개흉, 1회마다)</label><div class="inwrap"><input id="ig-surg" data-ig="surg" inputmode="decimal"><span class="unit">만 원</span></div></div>
+              <div class="field"><label for="ig-interv">혈관중재술(스텐트·혈전제거, 1회마다)</label><div class="inwrap"><input id="ig-interv" data-ig="interv" inputmode="decimal"><span class="unit">만 원</span></div></div>
+            </div>
+            <div class="row2">
+              <div class="field"><label for="ig-thrombo">혈전용해치료(1회마다)</label><div class="inwrap"><input id="ig-thrombo" data-ig="thrombo" inputmode="decimal"><span class="unit">만 원</span></div></div>
+              <div class="field"><label for="ig-icu">중환자실 치료(입원 1회마다)</label><div class="inwrap"><input id="ig-icu" data-ig="icu" inputmode="decimal"><span class="unit">만 원</span></div></div>
+            </div>
+          </div>
+          <p class="hint">치료를 받을 때마다 항목별 금액을 받고, 1년 한도와 10년 통합 한도 안에서만 받습니다. 기본값은 예시이니 증권을 보고 바꾸세요. 10년마다 한도가 다시 채워지는 상품도 있으나 이 계산은 10년까지만 봅니다.</p>
+        </div>
+      </div>
+    </details>
+
+    <details class="grp" id="g-care">
+      <summary>간병<span class="cnt" id="cnt-care"></span></summary>
+      <div class="grp-body">
+        <div class="field"><label for="i-careIns">간병인 사용일당(하루)</label><div class="inwrap"><input id="i-careIns" data-ins="careIns" inputmode="decimal"><span class="unit">만 원</span></div></div>
+        <p class="hint">간병인을 쓰거나 간호간병통합병동에 입원한 날만 받는 것으로 계산합니다. 중환자실에 있는 날은 간병 날수에서 뺍니다.</p>
+      </div>
+    </details>
+
+    <div class="btnrow">
+      <button type="button" class="btn" id="fillSample">예시 보험 넣기</button>
+      <button type="button" class="btn" id="clearIns">보험 모두 지우기</button>
+    </div>
+    <p class="hint">예시 보험: 예전에 많이 가입한 뇌출혈 진단비 3,000만 원 + 급성심근경색 진단비 3,000만 원</p>
+  </section>
+
+  <!-- ④ 결과 -->
+  <section class="card answer" id="answer" aria-live="polite">
+    <h2><span class="step">4</span>결과 · 발병 후 10년 추적</h2>
+    <p class="say" id="say"></p>
+    <p class="more" id="sayMore"></p>
+    <div class="tl" id="tl"></div>
+  </section>
+
+  <section class="card" id="sec-bill" aria-labelledby="h-bill">
+    <h2 id="h-bill">발병 후 10년 정산서</h2>
+    <p class="more" id="reality"></p>
+    <dl class="bill" id="bill"></dl>
+    <p class="bill-note">만 원 단위로 반올림해서, 줄마다 더하면 1만 원 정도 다를 수 있습니다.</p>
+  </section>
+
+  <section class="card" id="sec-rc" aria-labelledby="h-rc">
+    <h2 id="h-rc">치료별 영수증</h2>
+    <div class="rlegend"><span><i class="c-nhis"></i>건강보험이 냄</span><span><i class="c-sil"></i>실손이 돌려줌</span><span><i class="c-mine"></i>내 돈(실손 받은 뒤 남는 부담)</span></div>
+    <div id="rcBody"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-why">
+    <h2 id="h-why">보험이 못 채우는 부분</h2>
+    <ul class="why" id="why"></ul>
+  </section>
+
+  <section class="card" aria-labelledby="h-detail">
+    <h2 id="h-detail">자세히</h2>
+    <div class="tablewrap"><table id="detailTable"></table></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-copy">
+    <h2 id="h-copy">고객에게 보내기</h2>
+    <button type="button" class="btn primary" id="copyBtn">카톡으로 보낼 요약 복사</button>
+    <p class="status" id="copyStatus" role="status"></p>
+    <textarea class="copyarea" id="copyArea" readonly hidden aria-label="복사할 요약"></textarea>
+  </section>
+
+  <footer class="foot card">
+    <h2>알아두세요</h2>
+    <ul>
+      <li>기간은 발병한 해를 1년 차로 10년 차까지 봅니다. 치료비는 발병한 해와 재발한 해에만 넣었고, 그 사이 정기 외래 진료와 약값은 넣지 않았습니다. 10년으로 잡은 이유는 2대질환 주요치료비·통합 심뇌치료비가 진단 후 10년을 보장하기 때문입니다.</li>
+      <li>중증과 재발을 가정한 예시입니다. 실제 치료는 중증도와 병원, 의사 판단에 따라 다릅니다.</li>
+      <li>뇌혈관·심장질환 산정특례(본인 5%)는 등록 없이 한 번 입원에 최대 30일 적용됩니다. 뇌혈관은 수술을 받았거나, 중증 뇌출혈로 급성기 입원했거나, 뇌경색으로 24시간 안에 도착해 NIHSS 5점 이상일 때, 심장은 수술이나 혈전용해제 투여를 받았을 때입니다. 30일이 넘는 입원과 재활 입원은 일반 입원 본인부담 20%로 계산했습니다.</li>
+      <li>급성기 입원비는 입원 기간에 고르게 나눠 30일까지만 5%를 적용했고, 시술·수술비는 30일 안에 받는 것으로 봤습니다. 본인부담상한제는 1년 단위로 특례·일반 본인부담을 합쳐 적용했습니다.</li>
+      <li>기본 진료비는 질환별 건강보험 1인당 진료비, 시술·수술비는 심평원이 공개한 입원 평균 진료비에서 기본 진료비를 뺀 금액입니다. 비급여는 병원마다 달라 0원으로 두었으니 견적이 있으면 '바꾸기'에서 넣으세요.</li>
+      <li>요양병원 장기 입원, 집에서의 장기 간병, 후유장해로 인한 소득 감소는 넣지 않았습니다. 중증 뇌졸중은 실제 비용이 더 클 수 있습니다.</li>
+      <li>진단비는 처음 진단받을 때 1번 받는 것으로 계산했습니다. 두 번째 진단비처럼 재발을 보장하는 담보는 이 계산에 없습니다.</li>
+      <li>정액 보험금은 입력한 금액을 지급 조건에 맞춰 더한 값입니다. 수술·혈관중재술·혈전용해의 정의, 감액·면책 기간, 병원 등급에 따라 달라질 수 있고, 혈전용해제 없이 기계적 혈전제거술만 받으면 혈전용해치료비에서 빼는 약관도 있습니다.</li>
+      <li>상담 참고용이며 보험금 지급을 약속하지 않습니다.</li>
+    </ul>
+    <h2>출처</h2>
+    <ul>
+      <li>뇌졸중·심근경색 발생 건수, 재발 비율, 치명률(2023): <a href="https://www.mt.co.kr/thebio/2025/12/30/2025123010085481909">질병관리청 2023 심뇌혈관질환 발생통계, 머니투데이</a></li>
+      <li>재개통 치료 16.3%·혈전제거술 10.1%·정맥 혈전용해술 6.1%(2022), 증상 3.5시간 안 병원 도착 26.2%: <a href="https://zdnet.co.kr/view/?no=20240425171259">대한뇌졸중학회 뇌졸중 팩트시트 2024</a>, <a href="https://www.medicaltimes.com/Main/News/NewsView.html?ID=1158529">메디칼타임즈</a></li>
+      <li>1분마다 뇌세포 190만 개 손상, 혈전용해술 4시간 30분·혈전제거술 6시간: <a href="https://www.kukinews.com/article/view/kuk201710280062">경희대병원 신경과 허성혁 교수 칼럼, 쿠키뉴스</a> / 성인 장애 원인 1위: <a href="https://www.mt.co.kr/thebio/2025/10/29/2025102909435221821">대한뇌졸중학회, 머니투데이 2025.10</a></li>
+      <li>허혈성심장질환 102.8만 명·부정맥 46.4만 명(2022): <a href="https://dailymedi.com/news/news_view.php?wr_id=904581">건강보험심사평가원, 데일리메디</a></li>
+      <li>사적 간병률 59.9%(2023)·통합병동 병상 34.4%(2025.6): <a href="https://kormedi.com/2825852/">병원간호사회 정책 심포지엄, 코메디닷컴</a>, 간병인 고용 가구 월평균 간병비 370만 원: <a href="https://v.daum.net/v/Vm2mVv7vOK">한국보건사회연구원</a></li>
+      <li>심뇌혈관 산정특례 대상·기간(V191·V268·V275·V192): <a href="https://www.nhis.or.kr/static/html/wbma/c/wbmac0215.html">국민건강보험공단 산정특례 안내</a></li>
+      <li>뇌경색 1인당 진료비 370만 원(2022): <a href="https://m.dailypharm.com/user/news/21351">국민건강보험공단, 데일리팜 2023.12</a></li>
+      <li>뇌내출혈 1인당 진료비 1,017만 원(2021): <a href="https://dailypharm.com/user/news/32315">국민건강보험공단, 데일리팜 2023.1</a></li>
+      <li>허혈성심장질환 1인당 진료비 121만 원(2022): <a href="https://dailymedi.com/news/news_view.php?wr_id=904581">건강보험심사평가원, 데일리메디</a></li>
+      <li>관상동맥성형술·우회술 입원 평균 진료비(2021.11): <a href="https://www.modoodoc.com/blog/post/483/">건강보험심사평가원 자료, 모두닥 정리</a></li>
+      <li>혈전제거술 환자 평균 진료비 약 1,120만 원: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9626611">국내 급성 뇌경색 재관류치료 연구</a></li>
+      <li>재활병원 한 달 비용 범위: <a href="https://v.daum.net/v/Gtfvs3LKxi">뇌졸중 재활 치료 비용 정리</a>, 재활의료기관 뇌졸중 최대 180일: <a href="https://kormedi.com/2795232/">코메디닷컴</a></li>
+      <li>뇌경색 첫해 의료비 약 3,300만 원, 5년 평균 약 1억 원: <a href="https://biz.newdaily.co.kr/site/data/html/2020/04/22/2020042200168.amp.html">분당서울대병원 연구, 뉴데일리 2020.4</a></li>
+      <li>뇌졸중 진료 환자 중 뇌경색 44.1만 명·뇌출혈 8.6만 명: <a href="https://www.dailypharm.com/user/news/101403">국민건강보험공단, 데일리팜</a></li>
+      <li>2대질환 주요치료비 지급 조건(수술·혈전용해·중환자실, 진단 후 10년 연 1회): <a href="https://news.bizwatch.co.kr/article/finance/2025/02/14/0040">비즈워치 2025.2</a></li>
+      <li>통합보장 10억 원·10년마다 복원 구조: <a href="https://dealsite.co.kr/articles/170203">딜사이트 2026.10</a></li>
+      <li>본인부담상한제 2026년 상한액: 보건복지부·국민건강보험공단 고시 기준</li>
+      <li>간병비: <a href="https://www.imaeil.com/page/view/2026101518383861204">매일신문 2026.10</a></li>
+      <li>실손 세대별 조건: <a href="https://dazabi.com/Content/insurance_guides/index.php">실손의료비 1~5세대 비교표</a></li>
+    </ul>
+  </footer>
+</main>
+
+<div class="dock" id="dock">
+  <div class="dock-in">
+    <div class="d1" id="dock1"></div>
+    <div class="d2" id="dock2"></div>
+    <button type="button" class="btn" id="dockBtn">결과 보기</button>
+  </div>
+</div>
+<script>
+/* 심뇌혈관 치료비 계산 엔진: 화면과 분리된 순수 함수. 브라우저(window.CvCalc)와 node(require) 양쪽에서 사용.
+   금액은 모두 원 단위. 1년 차 = 처음 발병한 해. 10년(1~10년 차)만 계산한다. */
+(function (root) {
+  'use strict';
+
+  const YEARS = 10;
+  const MAN = 10000;
+  const SP_RATE = 0.05;      // 산정특례: 급여 진료비의 5%
+  const IN_RATE = 0.20;      // 일반 입원: 급여 진료비의 20%
+  const SP_DAYS = 30;        // 심뇌혈관 산정특례는 한 번 입원에 최대 30일
+
+  // ── 숫자 도구 ──────────────────────────────────────────────
+  function num(s) {
+    if (typeof s === 'number') return isFinite(s) ? s : NaN;
+    if (s == null) return NaN;
+    const t = String(s).replace(/[,\s]/g, '').replace(/[０-９．]/g, c => c === '．' ? '.' : String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    if (!/^[-+]?(\d+(\.\d*)?|\.\d+)$/.test(t)) return NaN;
+    return parseFloat(t);
+  }
+  const nudge = v => Math.abs(v) * 2e-15 + 1e-9;
+  function roundWon(v) { const s = v < 0 ? -1 : 1, a = Math.abs(v); return s * Math.floor(a + 0.5 + nudge(a)); }
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const nz = v => (isFinite(v) && v > 0 ? v : 0);
+
+  function comma(n) {
+    const neg = n < 0, s = String(Math.abs(Math.round(n)));
+    return (neg ? '-' : '') + s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function fmtMan(v) {
+    const w = roundWon(v);
+    if (Math.abs(w) < 100000) return comma(w) + '원';
+    const neg = w < 0, m = Math.floor(Math.abs(w) / 10000 + 0.5);
+    const eok = Math.floor(m / 10000), man = m % 10000, parts = [];
+    if (eok) parts.push(comma(eok) + '억');
+    if (man) parts.push(comma(man) + '만');
+    return (neg ? '-' : '') + parts.join(' ') + ' 원';
+  }
+  function fmtManApprox(v) {
+    const w = roundWon(v);
+    if (Math.abs(w) < 100000) return fmtMan(w);
+    const m = Math.floor(Math.abs(w) / 10000 + 0.5) * 10000;
+    return (m === Math.abs(w) ? '' : '약 ') + fmtMan(w);
+  }
+  function fmtManExact(v) {
+    const w = roundWon(v), neg = w < 0, a = Math.abs(w);
+    if (a < 10000) return comma(w) + '원';
+    const eok = Math.floor(a / 1e8), man = Math.floor((a % 1e8) / 1e4), won = a % 1e4, parts = [];
+    if (eok) parts.push(comma(eok) + '억');
+    if (man) parts.push(comma(man) + '만');
+    return (neg ? '-' : '') + parts.join(' ') + (won ? ' ' + comma(won) + '원' : ' 원');
+  }
+
+  // ── 기준 자료 ──────────────────────────────────────────────
+  // 본인부담상한제 2026년 상한액(요양병원 120일 이하)
+  const CAPS = [
+    { id: 'q1', label: '1분위 (소득 하위 10%)', cap: 900000 },
+    { id: 'q23', label: '2~3분위', cap: 1120000 },
+    { id: 'q45', label: '4~5분위', cap: 1730000 },
+    { id: 'q67', label: '6~7분위 (중간)', cap: 3260000 },
+    { id: 'q8', label: '8분위', cap: 4460000 },
+    { id: 'q9', label: '9분위', cap: 5360000 },
+    { id: 'q10', label: '10분위 (소득 상위 10%)', cap: 8430000 },
+  ];
+
+  // 진단비 담보와 질병코드 범위
+  const DX = [
+    { key: 'dxCere', label: '뇌혈관질환 진단비', range: 'I60~I69', group: 'brain' },
+    { key: 'dxStroke', label: '뇌졸중 진단비', range: 'I60~I63·I65~I66', group: 'brain' },
+    { key: 'dxHem', label: '뇌출혈 진단비', range: 'I60~I62', group: 'brain' },
+    { key: 'dxIHD', label: '허혈성심장질환 진단비', range: 'I20~I25', group: 'heart' },
+    { key: 'dxAMI', label: '급성심근경색 진단비', range: 'I21~I23', group: 'heart' },
+  ];
+
+  // 치료 종류. surg: 수술(개두·개흉), interv: 혈관중재술(카테터 시술), tpa: 혈전용해제
+  const TPL = {
+    acute:  { name: '급성기 입원', kind: 'acute', g: 0, n: 0, days: 14, icu: 0, src: '' },
+    tpa:    { name: '혈전용해제 투여', kind: 'tpa', g: 0, n: 0, days: 0, icu: 0,
+              src: '급여 약제: 급성기 입원 진료비에 포함' },
+    evt:    { name: '혈전제거술', kind: 'evt', interv: true, g: 750 * MAN, n: 0, days: 0, icu: 0,
+              src: '혈전제거술 환자 급성기 평균 진료비 약 1,120만 원(국내 연구)에서 뇌경색 1인당 진료비 370만 원을 뺀 금액' },
+    crani:  { name: '개두술(혈종 제거·감압)', kind: 'crani', surg: true, g: 0, n: 0, days: 0, icu: 0,
+              src: '뇌내출혈 1인당 진료비 1,017만 원에 수술 비용이 평균으로 들어 있음' },
+    pci1:   { name: '스텐트 시술(혈관 1개)', kind: 'pci', interv: true, g: 735 * MAN, n: 0, days: 0, icu: 0,
+              src: '관상동맥성형술(단일혈관) 입원 평균 856만 원(심평원, 2021.11)에서 기본 진료비 121만 원을 뺀 금액' },
+    pci2:   { name: '스텐트 시술(혈관 여러 개)', kind: 'pci', interv: true, g: 1088 * MAN, n: 0, days: 0, icu: 0,
+              src: '관상동맥성형술(다발혈관) 입원 평균 1,209만 원(심평원, 2021.11)에서 기본 진료비 121만 원을 뺀 금액' },
+    cabg:   { name: '관상동맥우회술', kind: 'cabg', surg: true, g: 2250 * MAN, n: 0, days: 12, icu: 3,
+              src: '관상동맥우회술 입원 평균 2,371만 원·18일(심평원, 2021.11)에서 기본 진료비 121만 원을 뺀 금액' },
+    rehab:  { name: '회복기 재활 입원', kind: 'rehab', monthly: 450 * MAN, monthlyN: 0, months: 3,
+              src: '재활병원 한 달 병원비 300만~700만 원(보도된 범위)의 중간값으로 가정. 재활의료기관은 뇌졸중 최대 180일 입원' },
+  };
+  const OPT_ORDER = ['tpa', 'evt', 'crani', 'pci1', 'pci2', 'cabg'];
+
+  // 질환별 기본 진료비(급성기 입원 급여 진료비)와 중증·재발 기본 과정
+  const DISEASES = [
+    { id: 'infarct', name: '뇌경색', code: 'I63', group: 'brain', base: 3700000, baseYear: 2022,
+      baseSrc: '건강보험공단 뇌경색 1인당 진료비 370만 원(2022)', days: 14, icu: 3,
+      dxKeys: ['dxCere', 'dxStroke'], opts: ['tpa', 'evt'], multi: true, rehab: true, months: [12, 6],
+      first: { acute: ['tpa', 'evt'], rehab: 3 }, recur: { acute: ['tpa'], rehab: 3 } },
+    { id: 'ich', name: '뇌출혈', code: 'I61', group: 'brain', base: 10170000, baseYear: 2021,
+      baseSrc: '건강보험공단 뇌내출혈 1인당 진료비 1,017만 원(2021)', days: 21, icu: 7,
+      dxKeys: ['dxCere', 'dxStroke', 'dxHem'], opts: ['none', 'crani'], multi: false, rehab: true, months: [12, 6],
+      first: { acute: ['crani'], rehab: 6 }, recur: { acute: [], rehab: 3 } },
+    { id: 'ami', name: '급성심근경색', code: 'I21', group: 'heart', base: 1209000, baseYear: 2022,
+      baseSrc: '심평원 허혈성심장질환 1인당 진료비 121만 원(2022)', days: 7, icu: 2,
+      dxKeys: ['dxIHD', 'dxAMI'], opts: ['none', 'pci1', 'pci2', 'cabg'], multi: false, rehab: false, months: [3, 3],
+      first: { acute: ['pci2'], rehab: 0 }, recur: { acute: ['cabg'], rehab: 0 } },
+    { id: 'angina', name: '협심증', code: 'I20', group: 'heart', base: 1209000, baseYear: 2022,
+      baseSrc: '심평원 허혈성심장질환 1인당 진료비 121만 원(2022)', days: 6, icu: 0,
+      dxKeys: ['dxIHD'], opts: ['none', 'pci1', 'pci2', 'cabg'], multi: false, rehab: false, months: [1, 1],
+      first: { acute: ['pci1'], rehab: 0 }, recur: { acute: ['pci2'], rehab: 0 } },
+  ];
+
+  // 실손 세대별 기본값(암 계산기와 같음)
+  const INF = Infinity;
+  const SILSON = {
+    0: null,
+    1: { gen: 1, label: '1세대 (~2009.9)', rg: 0, rn: 0, limA: 5000 * MAN, limN: 0, perVisit: 10 * MAN, dedG: 1 * MAN, dedN: 1 * MAN, outRate: false, stopA: INF, stopN: INF, split: false },
+    2: { gen: 2, label: '2세대 (2009.10~2017.3)', rg: 0.1, rn: 0.1, limA: 5000 * MAN, limN: 0, perVisit: 20 * MAN, dedG: 2 * MAN, dedN: 2 * MAN, outRate: false, stopA: 200 * MAN, stopN: INF, split: false },
+    3: { gen: 3, label: '3세대 (2017.4~2021.6)', rg: 0.1, rn: 0.2, limA: 5000 * MAN, limN: 0, perVisit: 20 * MAN, dedG: 2 * MAN, dedN: 2 * MAN, outRate: true, stopA: 200 * MAN, stopN: INF, split: false },
+    4: { gen: 4, label: '4세대 (2021.7~2026.4)', rg: 0.2, rn: 0.3, limA: 5000 * MAN, limN: 5000 * MAN, perVisit: 20 * MAN, dedG: 2 * MAN, dedN: 3 * MAN, outRate: true, stopA: 200 * MAN, stopN: INF, split: true },
+    5: { gen: 5, label: '5세대 (2026.5~)', rg: 0.2, rn: 0.3, limA: 5000 * MAN, limN: 5000 * MAN, perVisit: 20 * MAN, dedG: 2 * MAN, dedN: 3 * MAN, outRate: true, stopA: 200 * MAN, stopN: 500 * MAN, split: true },
+  };
+
+  const LABEL = {
+    dxCere: '뇌혈관질환 진단비', dxStroke: '뇌졸중 진단비', dxHem: '뇌출혈 진단비', dxIHD: '허혈성심장질환 진단비', dxAMI: '급성심근경색 진단비',
+    surgCere: '뇌혈관질환 수술비', surgHeart: '허혈성심장질환 수술비', thrombo: '혈전용해치료비',
+    major2: '2대질환 주요치료비', integ: '통합 심뇌치료비', careIns: '간병인 사용일당', silson: '실손',
+  };
+  const CAT = {
+    dxCere: 'dx', dxStroke: 'dx', dxHem: 'dx', dxIHD: 'dx', dxAMI: 'dx',
+    surgCere: 'fixed', surgHeart: 'fixed', thrombo: 'fixed', major2: 'major', integ: 'integ', careIns: 'careIns', silson: 'silson',
+  };
+
+  // ── 치료 과정 → 단계 카드 ──────────────────────────────────
+  let seq = 0;
+  function diseaseOf(id) { const d = DISEASES.find(x => x.id === id); if (!d) throw new Error('unknown disease ' + id); return d; }
+  // 산정특례 기본값: 뇌혈관은 중증으로 보고 적용, 심장은 수술·시술을 받을 때만
+  function spDefault(d, acuteSel) {
+    if (d.group === 'brain') return true;
+    return (acuteSel || []).some(k => k !== 'none' && k !== 'tpa');
+  }
+  function makeCard(item, phase, d, sel) {
+    const t = item === 'acute' ? 'acute' : item;
+    const b = TPL[t];
+    if (!b) throw new Error('unknown template ' + t);
+    const c = { id: 'c' + (++seq), item, phase, name: b.name, kind: b.kind, surg: !!b.surg, interv: !!b.interv,
+      g: b.g || 0, n: b.n || 0, days: b.days || 0, icu: b.icu || 0, src: b.src };
+    if (t === 'acute') {
+      c.g = d.base; c.days = d.days; c.icu = d.icu; c.src = d.baseSrc;
+      c.sp = spDefault(d, sel && sel.acute); c.spTouched = false;
+    }
+    if (t === 'rehab') { c.monthly = b.monthly; c.monthlyN = b.monthlyN; c.months = (sel && sel.rehab) || b.months; }
+    return c;
+  }
+  function itemsOf(d, sel) {
+    const out = ['acute'];
+    for (const k of OPT_ORDER) if ((sel.acute || []).indexOf(k) >= 0 && d.opts.indexOf(k) >= 0) out.push(k);
+    if (d.rehab && sel.rehab > 0) out.push('rehab');
+    return out;
+  }
+  function cloneProc(p) { return { acute: p.acute.slice(), rehab: p.rehab }; }
+  function defaultProcess(id) { const d = diseaseOf(id); return { first: cloneProc(d.first), recur: cloneProc(d.recur) }; }
+  function cardsFor(id, proc, store) {
+    const d = diseaseOf(id), out = [];
+    for (const ph of ['first', 'recur']) {
+      const sel = proc[ph];
+      for (const it of itemsOf(d, sel)) {
+        let c = store && store[ph] && store[ph][it];
+        if (!c) {
+          c = makeCard(it, ph, d, sel);
+          if (store) { store[ph] = store[ph] || {}; store[ph][it] = c; }
+        }
+        if (it === 'rehab') c.months = sel.rehab;
+        if (it === 'acute' && !c.spTouched) c.sp = spDefault(d, sel.acute);
+        out.push(c);
+      }
+    }
+    return out;
+  }
+  function scenario(id) { return cardsFor(id, defaultProcess(id)); }
+
+  // ── 실손 1년 치(암 계산기와 같은 식) ───────────────────────
+  // comps: [{g: 실손 대상 급여 본인부담(상한제 반영), n: 비급여, inpatient, visits}]
+  function silsonYear(comps, P) {
+    const out = { pay: 0, payA: 0, payN: 0, capA: 0, capN: 0, ownIn: 0 };
+    if (!P) return out;
+    const rg = clamp(P.rg, 0, 1), rn = clamp(P.rn, 0, 1);
+    if (!P.split) {
+      let tot = 0, cop = 0, outPay = 0;
+      for (const c of comps) {
+        if (c.inpatient) { tot += c.g + c.n; cop += rg * c.g + rn * c.n; }
+        else if (c.g + c.n > 0) {
+          const v = Math.max(1, c.visits), gv = c.g / v, nv = c.n / v;
+          const ded = Math.max(P.dedG, P.outRate ? rg * gv + rn * nv : 0);
+          outPay += v * clamp(gv + nv - ded, 0, P.perVisit);
+        }
+      }
+      const own = Math.min(cop, P.stopA);
+      const inPay = tot - own;
+      out.capA = Math.max(0, inPay - P.limA);
+      out.ownIn = own;
+      out.payA = Math.min(inPay, P.limA) + outPay;
+      out.pay = out.payA;
+      return out;
+    }
+    let gIn = 0, nIn = 0, gOut = 0, nOut = 0;
+    for (const c of comps) {
+      if (c.inpatient) { gIn += c.g; nIn += c.n; }
+      else {
+        const v = Math.max(1, c.visits), gv = c.g / v, nv = c.n / v;
+        if (gv > 0) gOut += v * clamp(gv - Math.max(P.dedG, rg * gv), 0, P.perVisit);
+        if (nv > 0) nOut += v * clamp(nv - Math.max(P.dedN, rn * nv), 0, P.perVisit);
+      }
+    }
+    const gPay = gIn - Math.min(rg * gIn, P.stopA) + gOut;
+    const nOwn = Math.min(rn * nIn, P.stopN);
+    const nPay = nIn - nOwn + nOut;
+    out.capA = Math.max(0, gPay - P.limA);
+    out.capN = Math.max(0, nPay - P.limN);
+    out.ownIn = nOwn;
+    out.payA = Math.min(gPay, P.limA);
+    out.payN = Math.min(nPay, P.limN);
+    out.pay = out.payA + out.payN;
+    return out;
+  }
+
+  // ── 본 계산 ────────────────────────────────────────────────
+  // inp: { disease, recur, recurYear, cap, monthly, m1, m2, careDaily, cards[], silson(P|null), ins{} }
+  // 해마다 순서: 급성기 입원 → 시술·수술 → 재활 입원 → (재발한 해) 같은 순서 → 생활비
+  function compute(inp) {
+    const d = diseaseOf(inp.disease);
+    const R = inp.recur ? clamp(Math.round(inp.recurYear) || 3, 2, 5) : 0;
+    const cap = nz(inp.cap);
+    const P = inp.silson || null;
+    const I = inp.ins || {};
+    const A = k => nz(I[k]);
+    const ig = I.integ || null;
+    const IA = k => (ig ? nz(ig[k]) : 0);
+    const careDaily = nz(inp.careDaily);
+    const surgKey = d.group === 'brain' ? 'surgCere' : 'surgHeart';
+    const groupDx = DX.filter(x => x.group === d.group);
+
+    // 해마다 들어갈 단계(카드)
+    const byPhase = { first: [], recur: [] };
+    for (const c of inp.cards || []) {
+      if (c.phase === 'recur' && !R) continue;
+      byPhase[c.phase].push(c);
+    }
+    // 한 번 입원(급성기+시술·수술)의 총 입원일수와 산정특례 비율
+    const admOf = ph => {
+      const cs = byPhase[ph].filter(c => c.kind !== 'rehab');
+      const days = cs.reduce((a, c) => a + Math.round(nz(c.days)), 0);
+      const icu = cs.reduce((a, c) => a + Math.round(nz(c.icu)), 0);
+      const acute = cs.find(c => c.kind === 'acute');
+      const sp = !!(acute && acute.sp);
+      const f = days > 0 ? Math.min(SP_DAYS, days) / days : 1;
+      return { days, icu: Math.min(icu, days), sp, f };
+    };
+    const adm = { first: admOf('first'), recur: R ? admOf('recur') : null };
+
+    // 생활비(소득 공백): 발병한 달부터 m1개월, 재발한 해 첫 달부터 m2개월. 겹치면 한 번만
+    const off = new Array(YEARS * 12).fill(false);
+    const mark = (from, months) => { const m = Math.max(0, Math.round(months) || 0); for (let k = from; k < from + m && k < off.length; k++) off[k] = true; };
+    mark(0, inp.m1);
+    if (R) mark(12 * (R - 1), inp.m2);
+    const offMonths = y => { let m = 0; for (let k = 12 * (y - 1); k < 12 * y; k++) if (off[k]) m++; return m; };
+
+    const firstPaid = {}, yearPaid = {};
+    const steps = [], rows = [];
+    const notes = { capYears: [], limitYears: [], ownIn4: 0, spOver: [], rehabCopay: 0, integCut: 0, careInsBlocked: false };
+    let balance = 0, no = 0, integTotal = 0;
+
+    for (let y = 1; y <= YEARS; y++) {
+      const seqY = [];
+      const phases = [];
+      if (y === 1) phases.push('first');
+      if (R && y === R) phases.push('recur');
+      for (const ph of phases) for (const c of byPhase[ph]) seqY.push({ type: 'treat', card: c, phase: ph });
+      const months = offMonths(y);
+      if (months > 0) seqY.push({ type: 'living', months });
+
+      let cumCop = 0, copPrevExact = 0, copPrevR = 0, silPrevR = 0, integYear = 0;
+      const comps = [];
+      let majorDone = false;
+      const row = { y, G: 0, N: 0, days: 0, copayRaw: 0, copay: 0, care: 0, living: 0,
+        silson: 0, dx: 0, fixed: 0, major: 0, integ: 0, careIns: 0, isFirst: y === 1, isRecur: !!R && y === R };
+
+      for (const s of seqY) {
+        const st = { no: 0, y, type: s.type, phase: s.phase || null, name: '', cardId: null, kind: null,
+          G: 0, N: 0, copay: 0, care: 0, living: 0, days: 0, careDays: 0, icu: 0, rate: 0, sp: false,
+          pays: [], misses: [], silson: 0, own: 0, benefit: 0, balance: 0 };
+        const give = (key, amt) => { if (amt > 0) st.pays.push({ key, label: LABEL[key], amt }); };
+        const claim = (key, mode, amt, noteMiss) => {
+          if (!(amt > 0)) { if (noteMiss) st.misses.push({ key, label: LABEL[key], why: 'none' }); return false; }
+          if (mode === 'first') {
+            if (firstPaid[key]) { if (firstPaid[key] < y) st.misses.push({ key, label: LABEL[key], why: 'used', year: firstPaid[key] }); return false; }
+            firstPaid[key] = y; give(key, amt); return true;
+          }
+          if (yearPaid[key] === y) return false;
+          yearPaid[key] = y; give(key, amt); return true;
+        };
+        const integGive = amt => {
+          if (!ig || !(amt > 0)) return;
+          const room = Math.max(0, Math.min(IA('limit') - integYear, IA('total') - integTotal));
+          const got = Math.min(amt, room);
+          if (got < amt) notes.integCut += amt - got;
+          integYear += got; integTotal += got;
+          give('integ', got);
+        };
+
+        let g = 0, n = 0, rate = IN_RATE, careDays = 0;
+        if (s.type === 'treat') {
+          const c = s.card, a = adm[s.phase];
+          st.name = c.name; st.cardId = c.id; st.kind = c.kind;
+          if (c.kind === 'rehab') {
+            const m = Math.max(0, Math.round(nz(c.months)));
+            g = nz(c.monthly) * m; n = nz(c.monthlyN) * m;
+            st.days = 30 * m; careDays = st.days; rate = IN_RATE;
+            st.months = m;
+          } else {
+            g = nz(c.g); n = nz(c.n);
+            st.days = Math.round(nz(c.days)); st.icu = Math.min(Math.round(nz(c.icu)), st.days || Infinity);
+            if (c.kind === 'acute') st.icu = Math.min(Math.round(nz(c.icu)), st.days);
+            careDays = Math.max(0, st.days - st.icu);
+            st.sp = a.sp;
+            // 급성기 입원비는 입원 전체에 고르게 퍼져 있다고 보고 30일까지만 5%, 시술·수술은 앞쪽(30일 안)에 받는다고 봄
+            if (!a.sp) rate = IN_RATE;
+            else if (c.kind === 'acute') rate = a.f * SP_RATE + (1 - a.f) * IN_RATE;
+            else rate = SP_RATE;
+          }
+          st.rate = rate;
+
+          // ── 보험금 ──
+          if (c.kind === 'acute') {
+            if (s.phase === 'first') {
+              for (const x of groupDx) {
+                const has = A(x.key) > 0, covered = d.dxKeys.indexOf(x.key) >= 0;
+                if (covered && has) { firstPaid[x.key] = y; give(x.key, A(x.key)); }
+                else if (covered) st.misses.push({ key: x.key, label: x.label, why: 'none' });
+                else if (has) st.misses.push({ key: x.key, label: x.label, why: 'scope', range: x.range });
+              }
+            } else {
+              for (const x of groupDx) {
+                const has = A(x.key) > 0, covered = d.dxKeys.indexOf(x.key) >= 0;
+                if (covered && has) st.misses.push({ key: x.key, label: x.label, why: 'used', year: firstPaid[x.key] || 1 });
+                else if (!covered && has) st.misses.push({ key: x.key, label: x.label, why: 'scope', range: x.range });
+              }
+            }
+            if (a.icu > 0) {
+              if (!majorDone) { majorDone = true; if (A('major2') > 0) give('major2', A('major2')); else st.misses.push({ key: 'major2', label: LABEL.major2, why: 'none' }); }
+              integGive(IA('icu'));
+            }
+          } else if (c.kind === 'tpa') {
+            claim('thrombo', I.thromboMode, A('thrombo'), true);
+            if (!majorDone) { majorDone = true; if (A('major2') > 0) give('major2', A('major2')); else st.misses.push({ key: 'major2', label: LABEL.major2, why: 'none' }); }
+            integGive(IA('thrombo'));
+          } else if (c.surg || c.interv) {
+            if (A(surgKey) > 0) give(surgKey, A(surgKey)); else st.misses.push({ key: surgKey, label: LABEL[surgKey], why: 'none' });
+            if (c.kind === 'evt' && A('thrombo') > 0) {
+              const tpaSame = byPhase[s.phase].some(x => x.kind === 'tpa');
+              if (!tpaSame) st.misses.push({ key: 'thrombo', label: LABEL.thrombo, why: 'evtOnly' });
+            }
+            if (!majorDone) { majorDone = true; if (A('major2') > 0) give('major2', A('major2')); else st.misses.push({ key: 'major2', label: LABEL.major2, why: 'none' }); }
+            integGive(c.surg ? IA('surg') : IA('interv'));
+          }
+        } else {
+          st.name = '생활비(일 못 하는 ' + s.months + '개월)'; st.months = s.months;
+          st.living = s.months * nz(inp.monthly);
+        }
+
+        // 급여 본인부담: 상한제를 그해 누적으로
+        cumCop += g * rate;
+        const copExact = cap > 0 ? Math.min(cap, cumCop) : cumCop;
+        const gStep = copExact - copPrevExact; copPrevExact = copExact;
+        const copR = roundWon(copExact);
+        st.copay = copR - copPrevR; copPrevR = copR;
+        if (s.type === 'treat' && s.card.kind === 'rehab') notes.rehabCopay += st.copay;
+        // 실손: 그해 누적 지급액의 늘어난 만큼(모두 입원)
+        if (g > 0 || n > 0) comps.push({ g: gStep, n, inpatient: true, visits: 0 });
+        const silR = roundWon(silsonYear(comps, P).pay);
+        st.silson = silR - silPrevR; silPrevR = silR;
+        if (st.silson > 0) st.pays.push({ key: 'silson', label: LABEL.silson, amt: st.silson });
+        // 간병(중환자실 날은 빼고)
+        st.careDays = careDays;
+        st.care = careDays * careDaily;
+        if (careDays > 0 && A('careIns') > 0) {
+          if (careDaily > 0) give('careIns', careDays * A('careIns'));
+          else notes.careInsBlocked = true;
+        }
+
+        st.G = g; st.N = n;
+        st.own = st.copay + n + st.care + st.living;
+        st.benefit = st.pays.reduce((a, p) => a + p.amt, 0);
+        balance += st.benefit - st.own;
+        st.balance = balance;
+        st.no = ++no;
+        steps.push(st);
+
+        row.G += g; row.N += n; row.days += careDays; row.care += st.care; row.living += st.living;
+        for (const p of st.pays) row[CAT[p.key]] += p.amt;
+      }
+      row.copayRaw = roundWon(cumCop);
+      row.copay = copPrevR;
+      if (cap > 0 && cumCop > cap + 0.5) notes.capYears.push({ y, raw: row.copayRaw, copay: row.copay });
+      const sFull = silsonYear(comps, P);
+      if (sFull.capA > 0 || sFull.capN > 0) notes.limitYears.push({ y, over: roundWon(sFull.capA + sFull.capN), split: !!(P && P.split) });
+      if (P && P.gen === 4) notes.ownIn4 += sFull.ownIn;
+      row.medical = row.copay + row.N;
+      row.need = row.medical + row.care + row.living;
+      row.benefit = row.silson + row.dx + row.fixed + row.major + row.integ + row.careIns;
+      row.gap = row.need - row.benefit;
+      rows.push(row);
+    }
+    for (const ph of ['first', 'recur']) {
+      const a = adm[ph];
+      if (a && a.sp && a.days > SP_DAYS) notes.spOver.push({ phase: ph, y: ph === 'first' ? 1 : R, days: a.days });
+    }
+
+    const keys = ['G', 'N', 'days', 'copayRaw', 'copay', 'care', 'living', 'silson', 'dx', 'fixed', 'major', 'integ', 'careIns', 'medical', 'need', 'benefit'];
+    const total = {};
+    for (const k of keys) total[k] = rows.reduce((a, r) => a + r[k], 0);
+    total.gap = total.need - total.benefit;
+    total.hospital = total.G + total.N;
+    total.nhis = total.G - total.copay;
+    total.balance = balance;
+    total.integTotal = integTotal;
+    notes.ownIn4 = roundWon(notes.ownIn4);
+    notes.integCut = roundWon(notes.integCut);
+
+    return { rows, steps, total, notes, adm, R, disease: d, silson: P };
+  }
+
+  const api = { YEARS, MAN, SP_RATE, IN_RATE, SP_DAYS, CAPS, DX, TPL, OPT_ORDER, DISEASES, SILSON, LABEL, CAT,
+    num, roundWon, comma, fmtMan, fmtManApprox, fmtManExact, diseaseOf, spDefault,
+    makeCard, itemsOf, defaultProcess, cardsFor, scenario, silsonYear, compute };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.CvCalc = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+(function () {
+  'use strict';
+  const C = window.CvCalc, M = C.MAN;
+  const $ = id => document.getElementById(id);
+  const fmt = v => C.fmtMan(v);
+  const fmtA = v => C.fmtManApprox(v);
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    if (attrs) for (const k in attrs) { const v = attrs[k]; if (v == null || v === false) continue; if (k === 'class') el.className = v; else if (k === 'text') el.textContent = v; else el.setAttribute(k, v === true ? '' : v); }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+    return el;
+  }
+  function josa(word, a, b) {
+    const w = String(word).replace(/\s*\([^)]*\)\s*$/, '').trim(), c = w.charCodeAt(w.length - 1);
+    if (!(c >= 0xAC00 && c <= 0xD7A3)) {
+      const ch = w.slice(-1).toUpperCase();
+      if ('LMNR013678'.includes(ch)) return a;
+      if (/[A-Z2459]/.test(ch)) return b;
+      return a + '(' + b + ')';
+    }
+    const j = (c - 0xAC00) % 28;
+    if (a === '으로') return j === 0 || j === 8 ? '로' : '으로';
+    return j ? a : b;
+  }
+  function say(el, parts) {
+    const out = [];
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (!Array.isArray(p)) { out.push(p); continue; }
+      const st = h('strong', { class: p[2] || null }, p[1]), next = parts[i + 1];
+      if (typeof next === 'string' && next && !/^\s/.test(next)) {
+        const cut = next.search(/\s/), glue = cut < 0 ? next : next.slice(0, cut);
+        out.push(h('span', { class: 'nw' }, st, glue));
+        if (cut >= 0) out.push(next.slice(cut));
+        i++;
+      } else out.push(st);
+    }
+    el.replaceChildren(...out);
+  }
+  const manTxt = v => { const x = v / M; return Number.isInteger(x) ? String(x) : String(Math.round(x * 10000) / 10000); };
+  const wonOf = s => { const x = C.num(s); return isFinite(x) && x >= 0 ? Math.round(x * M) : NaN; };
+
+  // ── 상태 ──
+  const INS_KEYS = ['dxCere', 'dxStroke', 'dxHem', 'dxIHD', 'dxAMI', 'surgCere', 'surgHeart', 'thrombo', 'major2', 'careIns'];
+  const OPT = { none: '약물치료만', tpa: '혈전용해제', evt: '혈전제거술', crani: '개두술', pci1: '스텐트(혈관 1개)', pci2: '스텐트(여러 개)', cabg: '관상동맥우회술' };
+  const REHAB_OPTS = [[0, '안 함'], [1, '1개월'], [3, '3개월'], [6, '6개월']];
+  const INTEG_DEFAULT = { total: '100000', limit: '10000', surg: '2000', interv: '1000', thrombo: '1000', icu: '500' };
+  const S = { dis: 'infarct', recur: true, gen: 5, integOn: false, modes: { thromboMode: 'first' },
+    proc: C.defaultProcess('infarct'), store: { first: {}, recur: {} } };
+  const disOf = () => C.diseaseOf(S.dis);
+  const cards = () => C.cardsFor(S.dis, S.proc, S.store);
+  const findCard = id => { for (const ph of ['first', 'recur']) for (const k in S.store[ph]) if (S.store[ph][k].id === id) return S.store[ph][k]; return null; };
+
+  // ── 고정 화면 ──
+  $('disChips').append(...C.DISEASES.map(d => h('button', { type: 'button', class: 'chip', 'data-dis': d.id, 'aria-pressed': String(d.id === S.dis) }, d.name)));
+  $('capIdx').append(...C.CAPS.map((c, i) => h('option', { value: i, selected: i === 3 }, c.label)));
+  $('dxBody').append(...C.DX.map(x => h('div', { class: 'spitem' },
+    h('div', { class: 'field' }, h('label', { for: 'i-' + x.key }, x.label + ' (' + x.range + ')'),
+      h('div', { class: 'inwrap' }, h('input', { id: 'i-' + x.key, 'data-ins': x.key, inputmode: 'decimal' }), h('span', { class: 'unit' }, '만 원'))),
+    h('p', { class: 'sp-stat', id: 'sp-' + x.key }))));
+  for (const k in INTEG_DEFAULT) $('ig-' + k).value = INTEG_DEFAULT[k];
+
+
+  // ── 숫자로 먼저 보기 ──
+  const FACTS = {
+    brain: {
+      lead: '뇌졸중은 하루 310명꼴로 생기고, 그중 넷에 하나는 재발입니다.',
+      tiles: [['하루 310명', '뇌졸중 새로 발생', '2023년 11만 3,098건'], ['4건 중 1건', '재발한 뇌졸중', '25.3%, 2014년보다 늘어남'], ['5명 중 1명', '1년 안에 사망', '19.8%, 65세 이상은 31.2%']],
+      tilesSrc: '질병관리청 2023 심뇌혈관질환 발생통계',
+      blocks: [
+        { t: '뇌졸중 환자 대부분은 뇌경색', stack: [['뇌경색', 44.1], ['뇌출혈', 8.6]], unit: '만 명',
+          note: '뇌출혈 진단비만 있으면 뇌졸중 환자 5명 중 4명꼴인 뇌경색은 받지 못합니다.', src: '진료 인원, 국민건강보험공단(2015)' },
+        { t: '늦게 도착하면 막힌 혈관을 뚫을 기회가 사라집니다', pct: [['증상 3시간 30분 안에 병원 도착', 26.2], ['혈전제거술 받음', 10.1], ['혈전용해제(정맥) 받음', 6.1]],
+          note: '뇌경색이 오면 1분마다 뇌세포 약 190만 개가 죽습니다. 4시간 30분이 지나면 혈전용해제를 쓸 수 없고, 6시간이 지나면 혈전제거술도 일부 환자만 받을 수 있습니다. 혈관을 못 뚫으면 죽은 뇌만큼 한쪽 마비·언어장애·삼킴장애가 남아, 긴 재활과 간병으로 이어집니다. 뇌졸중이 성인 장애 원인 1위인 이유입니다. 혈관을 뚫는 치료를 받는 사람은 16.3%뿐이라 혈전용해치료비 하나로는 대비가 좁습니다.',
+          src: '대한뇌졸중학회 뇌졸중 팩트시트 2024(2022년 자료), 경희대병원 신경과 칼럼, 대한뇌졸중학회(2025)' },
+        { t: '후유증이 의료비를 가릅니다', money: [['발병 전 1년 의료비', 760], ['발병 첫해 의료비', 3300], ['5년 의료비 · 후유증 없음', 4700], ['5년 의료비 · 걷기·일상생활 어려움', 24000]],
+          note: '같은 뇌경색이라도 후유증이 남으면 5년 의료비가 5배로 늘어납니다. 재활 입원과 간병이 길어지기 때문입니다.', src: '분당서울대병원 연구(2020), 건강보험 청구자료 기준 총의료비' },
+        { t: '입원하면 누가 돌보나', pct: [['간병인·가족이 직접 간병한 입원 환자', 59.9], ['간호·간병통합병동 병상', 34.4]], hot: 0,
+          note: '간병인을 쓰면 한 달 평균 370만 원이 듭니다. 실손은 간병비를 주지 않아 진단비·간병인 일당으로 대비해야 합니다.', src: '사적 간병률(2023)·통합병동 병상(2025.6): 병원간호사회 심포지엄, 간병비: 한국보건사회연구원' },
+      ],
+      go: 'infarct', goLabel: '뇌경색으로 계산해 보기',
+    },
+    heart: {
+      lead: '심근경색은 하루 95명꼴로 생기고, 재발 비율이 2014년보다 크게 늘었습니다.',
+      tiles: [['하루 95명', '심근경색 새로 발생', '2023년 3만 4,768건'], ['10건 중 1건', '재발한 심근경색', '9.6%, 2014년보다 6.5%p 늘어남'], ['6명 중 1명', '1년 안에 사망', '16.1%, 30일 안 8.9%']],
+      tilesSrc: '질병관리청 2023 심뇌혈관질환 발생통계',
+      blocks: [
+        { t: '심장질환으로 진료받는 사람', count: [['허혈성심장질환(협심증·심근경색 등)', 102.8], ['부정맥', 46.4]], unit: '만 명',
+          note: '급성심근경색 진단비는 허혈성심장질환 중 I21~I23만 받습니다. 협심증은 허혈성심장질환 진단비로, 부정맥은 순환계 담보로 대비합니다.', src: '건강보험심사평가원(2022)' },
+        { t: '한 번 입원하는 기간', days: [['스텐트 시술(혈관 1개)', 6.1], ['스텐트 시술(혈관 여러 개)', 6.8], ['관상동맥우회술', 18.1]], unit: '일',
+          note: '시술은 대부분 1주일 안에 끝납니다. 병원비보다 일을 쉬는 기간과 재시술이 더 큰 부담이 됩니다.', src: '건강보험심사평가원 입원 평균(2021.11)' },
+        { t: '한 번 입원하는 병원비(건강보험 부담 포함 총액)', money: [['스텐트 시술(혈관 1개)', 856], ['스텐트 시술(혈관 여러 개)', 1209], ['관상동맥우회술', 2371]],
+          note: '산정특례로 본인은 5%만 내지만, 30일이 넘는 입원과 재시술 때마다 다시 냅니다.', src: '건강보험심사평가원 입원 평균(2021.11)' },
+      ],
+      go: 'ami', goLabel: '급성심근경색으로 계산해 보기',
+    },
+  };
+  let factTab = 'brain';
+  const nf = v => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+  function barRow(label, valTxt, ratio, hot) {
+    return h('div', { class: 'brow' }, h('div', { class: 'bl' }, h('span', null, label), h('b', null, valTxt)),
+      h('div', { class: 'bar' + (hot ? ' hot' : ''), 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(1, Math.min(100, ratio * 100)).toFixed(1) + '%' })));
+  }
+  function renderFacts() {
+    const F = FACTS[factTab];
+    document.querySelectorAll('#factSeg [data-ftab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ftab === factTab)));
+    const out = [h('p', { class: 'lead' }, F.lead),
+      h('div', { class: 'tiles' }, F.tiles.map(([v, l, n]) => h('div', { class: 'tile' }, h('b', null, v), h('span', null, l), h('small', null, n)))),
+      h('p', { class: 'fsrc' }, '출처: ' + F.tilesSrc)];
+    for (const b of F.blocks) {
+      const kids = [h('h3', null, b.t)];
+      if (b.stack) {
+        const tot = b.stack.reduce((a, x) => a + x[1], 0);
+        kids.push(h('div', { class: 'stack', role: 'img', 'aria-label': b.stack.map(x => x[0] + ' ' + x[1] + b.unit).join(', ') },
+          b.stack.map((x, i) => h('div', { class: 's' + (i + 1), style: 'width:' + (x[1] / tot * 100).toFixed(1) + '%' }, x[0] + ' ' + Math.round(x[1] / tot * 100) + '%'))));
+        kids.push(h('p', { class: 'fsrc' }, b.stack.map(x => x[0] + ' ' + x[1] + b.unit).join(' · ')));
+      }
+      if (b.pct) b.pct.forEach((x, i) => kids.push(barRow(x[0], nf(x[1]) + '%', x[1] / 100, b.hot === i)));
+      if (b.count) { const mx = Math.max(...b.count.map(x => x[1])); b.count.forEach(x => kids.push(barRow(x[0], nf(x[1]) + b.unit, x[1] / mx))); }
+      if (b.days) { const mx = Math.max(...b.days.map(x => x[1])); b.days.forEach(x => kids.push(barRow(x[0], nf(x[1]) + b.unit, x[1] / mx))); }
+      if (b.money) { const mx = Math.max(...b.money.map(x => x[1])); b.money.forEach((x, i) => kids.push(barRow(x[0], fmt(x[1] * M), x[1] / mx, i === b.money.length - 1))); }
+      kids.push(h('p', { class: 'fnote' }, b.note), h('p', { class: 'fsrc' }, '출처: ' + b.src));
+      out.push(h('div', { class: 'fblock' }, kids));
+    }
+    out.push(h('div', { class: 'btnrow' }, h('button', { type: 'button', class: 'btn primary', 'data-go': F.go }, F.goLabel)));
+    $('factBody').replaceChildren(...out);
+  }
+
+  // ── 치료 과정 고르기 ──
+  function renderProc(ph) {
+    const d = disOf(), sel = S.proc[ph];
+    const rows = [h('div', { class: 'procrow' },
+      h('span', { class: 'lbl', id: 'lbl-' + ph + '-acute' }, d.multi ? '급성기 치료' : '시술·수술'),
+      h('div', { class: 'chips sm', role: 'group', 'aria-labelledby': 'lbl-' + ph + '-acute' },
+        d.opts.map(v => h('button', { type: 'button', class: 'chip', 'data-ph': ph, 'data-grp': 'acute', 'data-val': v, 'aria-pressed': 'false' }, OPT[v]))))];
+    if (d.rehab) rows.push(h('div', { class: 'procrow' },
+      h('span', { class: 'lbl', id: 'lbl-' + ph + '-rehab' }, '재활 입원'),
+      h('div', { class: 'chips sm', role: 'group', 'aria-labelledby': 'lbl-' + ph + '-rehab' },
+        REHAB_OPTS.map(([v, t]) => h('button', { type: 'button', class: 'chip', 'data-ph': ph, 'data-grp': 'rehab', 'data-val': String(v), 'aria-pressed': 'false' }, t)))));
+    $('proc-' + ph).replaceChildren(...rows);
+    syncProc(ph);
+  }
+  function syncProc(ph) {
+    const d = disOf(), sel = S.proc[ph];
+    $('proc-' + ph).querySelectorAll('[data-grp]').forEach(b => {
+      const v = b.dataset.val;
+      let on;
+      if (b.dataset.grp === 'rehab') on = String(sel.rehab) === v;
+      else if (d.multi) on = sel.acute.indexOf(v) >= 0;
+      else on = v === 'none' ? sel.acute.length === 0 : sel.acute[0] === v;
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  // ── 단계 카드 ──
+  function cardMeta(c) {
+    const tags = [];
+    if (c.kind === 'rehab') {
+      tags.push(h('span', { class: 'tag' }, '급여 · 본인 20%'), h('span', { class: 'tag' }, '입원 ' + 30 * c.months + '일'));
+      if (c.monthlyN > 0) tags.push(h('span', { class: 'tag n' }, '비급여 월 ' + fmt(c.monthlyN)));
+      return tags;
+    }
+    if (c.kind === 'acute') {
+      tags.push(c.sp ? h('span', { class: 'tag g' }, '산정특례 5% · 30일까지') : h('span', { class: 'tag' }, '급여 · 본인 20%'));
+      tags.push(h('span', { class: 'tag' }, '입원 ' + (Math.round(c.days) || 0) + '일'));
+      if (c.icu > 0) tags.push(h('span', { class: 'tag' }, '중환자실 ' + Math.round(c.icu) + '일'));
+    } else {
+      tags.push(c.g > 0 ? h('span', { class: 'tag g' }, '급여') : h('span', { class: 'tag g' }, '기본 진료비에 포함'));
+      if (c.days > 0) tags.push(h('span', { class: 'tag' }, '입원 +' + Math.round(c.days) + '일'));
+      if (c.icu > 0) tags.push(h('span', { class: 'tag' }, '중환자실 +' + Math.round(c.icu) + '일'));
+    }
+    if (c.n > 0) tags.push(h('span', { class: 'tag n' }, '비급여 ' + fmt(c.n)));
+    return tags;
+  }
+  function cardCost(c) {
+    if (c.kind === 'rehab') return fmt((c.monthly + c.monthlyN) * c.months);
+    const v = c.g + c.n;
+    return v > 0 ? fmt(v) : '';
+  }
+  function numField(id, label, value, unit, attr) {
+    return h('div', { class: 'field' }, h('label', { for: id }, label),
+      h('div', { class: 'inwrap' }, h('input', { id, inputmode: 'decimal', value, 'data-cf': attr }), h('span', { class: 'unit' }, unit)));
+  }
+  function cardPanel(c) {
+    const p = h('div', { class: 'tc-panel', id: 'panel-' + c.id, hidden: true });
+    if (c.kind === 'rehab') {
+      p.append(h('div', { class: 'row2' }, numField('cf-monthly-' + c.id, '한 달 급여 진료비', manTxt(c.monthly), '만 원', 'monthly'),
+        numField('cf-monthlyN-' + c.id, '한 달 비급여', manTxt(c.monthlyN), '만 원', 'monthlyN')));
+    } else {
+      p.append(h('div', { class: 'row2' }, numField('cf-g-' + c.id, c.kind === 'acute' ? '급여 진료비' : '급여 진료비(추가분)', manTxt(c.g), '만 원', 'g'),
+        numField('cf-n-' + c.id, '비급여', manTxt(c.n), '만 원', 'n')));
+      p.append(h('div', { class: 'row2' }, numField('cf-days-' + c.id, c.kind === 'acute' ? '입원일수' : '늘어나는 입원일수', String(c.days), '일', 'days'),
+        numField('cf-icu-' + c.id, c.kind === 'acute' ? '그중 중환자실' : '늘어나는 중환자실', String(c.icu), '일', 'icu')));
+      if (c.kind === 'acute') p.append(h('div', { class: 'field' }, h('span', { class: 'lbl' }, '산정특례(5%, 30일까지)'),
+        h('div', { class: 'seg sm', role: 'group' }, [[1, '적용'], [0, '미적용']].map(([v, t]) => h('button', { type: 'button', 'data-csp': v, 'aria-pressed': String(!!v === !!c.sp) }, t)))));
+    }
+    p.append(h('p', { class: 'tc-src' }, '근거: ' + c.src));
+    return p;
+  }
+  function cardEl(c, no) {
+    return h('div', { class: 'tcard', 'data-card': c.id },
+      h('div', { class: 'tc-head' }, h('span', { class: 'tc-no', 'aria-hidden': 'true' }, String(no)), h('span', { class: 'tc-name' }, c.name), h('span', { class: 'tc-cost', id: 'cost-' + c.id }, cardCost(c))),
+      h('div', { class: 'tc-meta', id: 'meta-' + c.id }, cardMeta(c), h('button', { type: 'button', class: 'btn link', 'data-edit': c.id, 'aria-expanded': 'false', 'aria-controls': 'panel-' + c.id }, '바꾸기')),
+      cardPanel(c));
+  }
+  function renderCards(openId) {
+    const all = cards();
+    for (const ph of ['first', 'recur']) $('list-' + ph).replaceChildren(...all.filter(c => c.phase === ph).map((c, i) => cardEl(c, i + 1)));
+    if (openId) toggleEdit(openId, true);
+  }
+  function refreshCard(c) {
+    const cost = $('cost-' + c.id); if (!cost) return;
+    cost.textContent = cardCost(c);
+    const meta = $('meta-' + c.id), btn = meta.querySelector('[data-edit]');
+    meta.replaceChildren(...cardMeta(c), btn);
+  }
+  function toggleEdit(id, force) {
+    const p = $('panel-' + id), b = document.querySelector('[data-edit="' + id + '"]');
+    if (!p || !b) return;
+    const open = force != null ? force : p.hidden;
+    p.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '접기' : '바꾸기';
+  }
+
+  // ── 입력 읽기 ──
+  function insWon(k) { const v = wonOf($('i-' + k).value); return isFinite(v) ? v : 0; }
+  function silsonParams() {
+    const base = C.SILSON[S.gen];
+    if (!base) return null;
+    const P = Object.assign({}, base);
+    const pct = k => { const v = C.num($('so-' + k).value); return isFinite(v) && v >= 0 && v <= 100 ? v / 100 : base[k]; };
+    const man = k => { const v = wonOf($('so-' + k).value); return isFinite(v) ? v : base[k]; };
+    P.rg = pct('rg'); P.rn = pct('rn'); P.limA = man('limA');
+    if (P.split) P.limN = man('limN');
+    return P;
+  }
+  function fillSilsonFields() {
+    const P = C.SILSON[S.gen];
+    document.querySelectorAll('#genSeg [data-gen]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.gen === S.gen)));
+    $('soMore').hidden = !P;
+    if (!P) { $('genHint').textContent = '실손이 없으면 병원비를 모두 정액 보험과 내 돈으로 냅니다.'; return; }
+    $('so-rg').value = String(Math.round(P.rg * 100));
+    $('so-rn').value = String(Math.round(P.rn * 100));
+    $('so-limA').value = manTxt(P.limA);
+    $('f-limN').hidden = !P.split;
+    $('lbl-limA').textContent = P.split ? '급여 한도(1년)' : '입원 한도(1년)';
+    if (P.split) $('so-limN').value = manTxt(P.limN);
+    ['so-rg', 'so-rn', 'so-limA', 'so-limN'].forEach(id => $(id).closest('.field').classList.remove('invalid'));
+    const hint = {
+      1: '2009년 9월까지 가입. 입원 자기부담이 거의 없습니다.',
+      2: '2009년 10월~2017년 3월 가입. 입원 자기부담은 1년 200만 원까지만 냅니다(급여+비급여).',
+      3: '2017년 4월~2021년 6월 가입. 입원 자기부담은 1년 200만 원까지(급여+비급여). 표준형이면 급여 20%로 바꾸세요.',
+      4: '2021년 7월~2026년 4월 가입. 비급여 입원은 30%를 상한 없이 냅니다.',
+      5: '2026년 5월부터 가입. 급여 입원 자기부담은 1년 200만 원까지, 중증 비급여 입원은 1년 500만 원까지입니다.',
+    };
+    $('genHint').textContent = hint[S.gen];
+  }
+  function readInput() {
+    const mf = (id, lo, hi) => {
+      const el = $(id), v = C.num(el.value), ok = isFinite(v) && v >= lo && v <= hi;
+      el.closest('.field').classList.toggle('invalid', !ok);
+      return ok ? v : 0;
+    };
+    const ins = {};
+    for (const k of INS_KEYS) ins[k] = insWon(k);
+    Object.assign(ins, S.modes);
+    if (S.integOn) { ins.integ = {}; for (const k in INTEG_DEFAULT) { const v = wonOf($('ig-' + k).value); ins.integ[k] = isFinite(v) ? v : 0; } }
+    return {
+      disease: S.dis, recur: S.recur, recurYear: +$('recurYear').value, cap: C.CAPS[+$('capIdx').value].cap,
+      monthly: mf('monthly', 0, 100000) * M, m1: Math.round(mf('m1', 0, 120)), m2: Math.round(mf('m2', 0, 120)),
+      careDaily: +$('careSel').value, cards: cards(), silson: silsonParams(), ins,
+    };
+  }
+
+  // ── 결과 ──
+  let lastText = '';
+  let tryKey = null, tryNo = 0, tryBefore = 0;
+  const myMoney = s => Math.max(0, s.own - s.living - s.silson);
+  const offMonthsOf = r => r.steps.reduce((a, s) => a + (s.months && s.type === 'living' ? s.months : 0), 0);
+  function lumpLabel(t) {
+    const p = [];
+    if (t.dx) p.push('진단비');
+    if (t.fixed) p.push('수술·시술비');
+    if (t.major) p.push('주요치료비');
+    if (t.integ) p.push('통합치료비');
+    if (t.careIns) p.push('간병인 일당');
+    return '목돈 보험(' + (p.length ? p.join('·') : '진단비 등') + ')';
+  }
+  function stepDesc(s, r) {
+    if (s.kind === 'rehab') return '급여 · 본인 20% · 입원 ' + s.days + '일';
+    const rate = s.kind === 'acute'
+      ? (s.sp ? (s.rate > C.SP_RATE + 1e-9 ? '30일까지 5%, 그 뒤 20%' : '산정특례 5%') : '본인 20%')
+      : (s.sp ? '산정특례 5%' : '본인 20%');
+    const parts = [s.G > 0 ? '급여 · ' + rate : '병원비는 기본 진료에 포함'];
+    if (s.kind === 'acute') parts.push('입원 ' + s.days + '일' + (s.icu ? '(중환자실 ' + s.icu + '일)' : ''));
+    else if (s.days) parts.push('입원 +' + s.days + '일');
+    return parts.join(' · ');
+  }
+  function missText(m, r) {
+    if (m.why === 'used') return m.label + ': ' + m.year + '년 차에 받음(최초 1회)';
+    if (m.why === 'scope') return m.label + ': ' + r.disease.name + '(' + r.disease.code + ')은 대상 아님 · ' + m.range;
+    if (m.why === 'evtOnly') return m.label + ': 혈전용해제 없이 받아 대상 아닐 수 있음';
+    return m.label;
+  }
+  function tryResult(gap) {
+    const now = gap > 0 ? '모자란 돈 ' + fmt(gap) : '남는 돈 ' + fmt(-gap);
+    const was = tryBefore > 0 ? '모자란 돈 ' + fmt(tryBefore) : '남는 돈 ' + fmt(-tryBefore);
+    return gap === tryBefore ? '금액을 넣으면 정산서가 바로 바뀝니다. 지금 ' + now : was + ' → ' + now;
+  }
+  function tryEditor(gap) {
+    const inp = h('input', { id: 'tryIn', inputmode: 'decimal', 'data-tk': tryKey });
+    inp.value = $('i-' + tryKey).value;
+    return h('div', { class: 'tryed', id: 'tryEd' },
+      h('label', { for: 'tryIn' }, C.LABEL[tryKey] + ' 넣어 보기'),
+      h('div', { class: 'inwrap' }, inp, h('span', { class: 'unit' }, '만 원')),
+      h('p', { class: 'tryres', id: 'tryRes', role: 'status' }, tryResult(gap)));
+  }
+  function receiptEl(s, r, scale, genLabel, editorAt) {
+    const hosp = s.G + s.N, nhis = s.G - s.copay, mine = myMoney(s);
+    const kids = [h('div', { class: 'rc-head' }, h('span', { class: 'rc-name' }, s.name), h('b', { class: 'rc-mine' + (mine ? '' : ' zero') }, '내 돈 ' + fmt(mine)))];
+    const sub = [stepDesc(s, r)];
+    if (hosp > 0) sub.push('병원비 ' + fmt(hosp));
+    if (s.care > 0) sub.push('간병비 ' + fmt(s.care));
+    kids.push(h('p', { class: 'rc-sub' }, sub.join(' · ')));
+    if (hosp + s.care > 0) {
+      const seg = (v, cls) => (v > 0 ? h('div', { class: cls, style: 'width:' + (v / scale * 100).toFixed(3) + '%' }) : null);
+      kids.push(h('div', { class: 'rbar', 'aria-hidden': 'true' }, seg(nhis, 'c-nhis'), seg(s.silson, 'c-sil'), seg(mine, 'c-mine')));
+      const note = [];
+      if (nhis > 0) note.push('건강보험 ' + fmt(nhis));
+      if (s.copay > 0) note.push('창구 본인부담 ' + fmt(s.copay + s.N));
+      if (s.silson > 0) note.push(genLabel + ' ' + fmt(s.silson));
+      else if (hosp > 0 && !r.silson) note.push('실손 없음');
+      if (note.length) kids.push(h('p', { class: 'rc-note' }, note.join(' · ')));
+    }
+    const chips = s.pays.filter(p => p.key !== 'silson').map(p => h('li', null, p.label + ' ' + fmt(p.amt)))
+      .concat(s.misses.map(m => (m.why === 'none'
+        ? h('li', { class: 'miss try' }, h('button', { type: 'button', 'data-try': m.key, 'data-no': s.no, 'aria-expanded': String(tryKey === m.key && editorAt === s.no) }, m.label + ' 없음 · 넣어 보기'))
+        : h('li', { class: m.why === 'scope' ? 'scope' : 'miss' }, missText(m, r)))));
+    if (chips.length) kids.push(h('div', { class: 'rc-lump' }, h('span', { class: 'rc-lbl' }, '이때 받는 목돈'), h('ul', { class: 'chipl' }, chips)));
+    if (editorAt === s.no) kids.push(tryEditor(r.total.gap));
+    return h('li', { class: 'rc' }, kids);
+  }
+  function renderReceipts(r, genLabel) {
+    const steps = r.steps.filter(s => s.type !== 'living');
+    const scale = Math.max(1, ...steps.map(s => s.G + s.N + s.care));
+    let editorAt = 0;
+    if (tryKey) {
+      const has = s => s.misses.some(m => m.key === tryKey && m.why === 'none');
+      const at = steps.find(s => s.no === tryNo && has(s)) || steps.find(has);
+      if (at) editorAt = at.no; else tryKey = null;
+    }
+    const out = [];
+    for (const y of [...new Set(steps.map(s => s.y))]) {
+      const title = y === 1 ? '1년 차 · 첫 발병' : y + '년 차 · 재발';
+      out.push(h('div', { class: 'ygroup' }, h('div', { class: 'yearhead' }, title),
+        h('ul', { class: 'rcl' }, steps.filter(s => s.y === y).map(s => receiptEl(s, r, scale, genLabel, editorAt)))));
+    }
+    $('rcBody').replaceChildren(...out);
+  }
+  function renderBill(r, inp, genLabel) {
+    const t = r.total, own = t.copay + t.N;
+    say($('reality'), ['병원비 총액 ', ['b', fmt(t.hospital)], ' 중 건강보험이 ', ['b', fmt(t.nhis)], josa(fmt(t.nhis), '을', '를') + ' 내고, ',
+      ['b', fmt(own), 'rise'], josa(fmt(own), '은', '는') + ' 환자가 냅니다. 여기에 간병비 ', ['b', fmt(t.care), 'rise'], josa(fmt(t.care), '이', '가') + ' 따로 듭니다.']);
+    const row = (label, val, cls) => [h('dt', { class: cls || null }, label), h('dd', { class: cls || null }, val)];
+    const rows = [];
+    rows.push(...row(h('span', null, '병원비·간병비 중 ', h('span', { class: 'nw' }, '내 몫')), fmt(t.medical + t.care)));
+    rows.push(...(inp.silson ? row(genLabel + josa(genLabel, '이', '가') + ' 돌려주는 돈', '− ' + fmt(t.silson), 'minus') : row('실손 없음', '0원')));
+    rows.push(...row('일 못 하는 ' + offMonthsOf(r) + '개월 생활비', '+ ' + fmt(t.living)));
+    rows.push(...row(lumpLabel(t), '− ' + fmt(t.benefit - t.silson), 'minus'));
+    rows.push(...(t.gap > 0 ? row('모자란 돈', fmt(t.gap), 'tot') : row('남는 돈', fmt(-t.gap), 'tot ok')));
+    $('bill').replaceChildren(...rows);
+  }
+  function renderStatus(r) {
+    const d = r.disease, treats = r.steps.filter(s => s.type === 'treat');
+    const yearsOf = test => [...new Set(treats.filter(test).map(s => s.y))];
+    const line = (id, ys, what, none) => {
+      const el = $('sp-' + id);
+      el.className = 'sp-stat' + (ys.length ? ' on' : '');
+      el.textContent = ys.length ? '이 과정: ' + ys.map(y => y + '년 차').join('·') + '에 ' + what : none;
+    };
+    const surg = s => s.kind === 'evt' || s.kind === 'crani' || s.kind === 'pci' || s.kind === 'cabg';
+    line('surgCere', d.group === 'brain' ? yearsOf(surg) : [], '수술·시술 있음', d.group === 'brain' ? '이 과정에 수술·시술이 없어 받지 않습니다.' : d.name + josa(d.name, '은', '는') + ' 뇌혈관질환이 아니어서 해당 없음');
+    line('surgHeart', d.group === 'heart' ? yearsOf(surg) : [], '수술·시술 있음', d.group === 'heart' ? '이 과정에 수술·시술이 없어 받지 않습니다.' : d.name + josa(d.name, '은', '는') + ' 심장질환이 아니어서 해당 없음');
+    line('thrombo', yearsOf(s => s.kind === 'tpa'), '혈전용해제 있음', '이 과정에 혈전용해제 투여가 없습니다.');
+    line('major2', [...new Set(r.steps.filter(s => s.pays.some(p => p.key === 'major2') || s.misses.some(m => m.key === 'major2')).map(s => s.y))],
+      '주요치료(수술·혈전용해·중환자실) 있음', '이 과정에는 주요치료가 없습니다.');
+    for (const x of C.DX) {
+      const el = $('sp-' + x.key);
+      if (x.group !== d.group) { el.className = 'sp-stat'; el.textContent = d.name + josa(d.name, '과', '와') + ' 무관한 담보입니다.'; continue; }
+      const ok = d.dxKeys.indexOf(x.key) >= 0;
+      el.className = 'sp-stat ' + (ok ? 'on' : 'off');
+      el.textContent = ok ? d.name + '(' + d.code + ')도 받습니다.' : d.name + '(' + d.code + ')은 이 범위 밖이라 받지 못합니다.';
+    }
+  }
+  function render(opts) {
+    const keep = opts && opts.keepReceipts;
+    const inp = readInput();
+    const r = C.compute(inp);
+    const t = r.total, d = r.disease, R = r.R;
+    const genLabel = inp.silson ? C.SILSON[S.gen].label.replace(/\s*\(.*$/, '') + ' 실손' : '실손 없음';
+
+    const ans = $('answer');
+    ans.classList.toggle('short', t.gap > 0); ans.classList.toggle('ok', t.gap <= 0);
+    const scen = d.name + josa(d.name, '이', '가') + (R ? ' 생기고 ' + R + '년 차에 재발하면' : ' 생기고 재발하지 않으면');
+    const scope = R ? ' 첫 치료와 재발 치료를 합쳐 ' : ' 첫 치료에서 ';
+    if (t.gap > 0) say($('say'), [scen + scope, ['b', fmtA(t.gap), 'rise'], josa(fmtA(t.gap), '이', '가') + ' 부족합니다.']);
+    else say($('say'), [scen + ' 가입한 보험으로 모두 대비되고 ', ['b', fmtA(-t.gap), 'gain'], josa(fmtA(-t.gap), '이', '가') + ' 남습니다.']);
+    const careMed = t.medical + t.care;
+    if (t.benefit <= 0) say($('sayMore'), ['입력한 보험으로 받을 돈이 없어 들 돈 ', ['b', fmt(t.need)], ' 전부가 내 몫입니다.']);
+    else if (t.benefit >= careMed) say($('sayMore'), ['들 돈 ', ['b', fmt(t.need)], ' 가운데 보험금으로 ', ['b', fmt(t.benefit)], josa(fmt(t.benefit), '을', '를') + ' 받습니다. 병원비와 간병비 ',
+      ['b', fmt(careMed)], josa(fmt(careMed), '은', '는') + ' 보험금으로 모두 낼 수 있습니다.']);
+    else say($('sayMore'), ['들 돈 ', ['b', fmt(t.need)], ' 가운데 보험금으로 ', ['b', fmt(t.benefit)], josa(fmt(t.benefit), '을', '를') + ' 받습니다. 생활비를 빼고 병원비와 간병비만 봐도 ',
+      ['b', fmt(careMed)], ' 중 ', ['b', fmt(careMed - Math.min(careMed, t.benefit)), 'rise'], josa(fmt(careMed - Math.min(careMed, t.benefit)), '이', '가') + ' 모자랍니다.']);
+
+    renderBill(r, inp, genLabel);
+    if (keep) { const tr = $('tryRes'); if (tr) tr.textContent = tryResult(t.gap); }
+    else renderReceipts(r, genLabel);
+    renderTimeline(r);
+    renderStatus(r);
+    renderWhy(r, inp);
+    renderDetail(r, genLabel);
+    $('dock1').textContent = d.name + ' · 들 돈 ' + fmt(t.need) + ' · 보험금 ' + fmt(t.benefit);
+    $('dock2').textContent = t.gap > 0 ? '부족 ' + fmt(t.gap) : '여유 ' + fmt(-t.gap);
+    $('dock2').classList.toggle('ok', t.gap <= 0);
+    lastText = copyText(r, inp, genLabel);
+    window.__last = r;
+  }
+  function renderWhy(r, inp) {
+    const t = r.total, d = r.disease, P = inp.silson, items = [];
+    const li = (parts, good) => { const el = h('li', { class: good ? 'good' : null }); say(el, parts); return el; };
+    const allMiss = r.steps.flatMap(s => s.misses);
+    const seen = {};
+    for (const m of allMiss.filter(m => m.why === 'scope')) {
+      if (seen[m.key]) continue; seen[m.key] = 1;
+      const amt = inp.ins[m.key];
+      const extra = d.id === 'infarct' ? ' 뇌졸중 진료 환자 5명 중 4명이 뇌경색입니다.' : d.id === 'angina' ? ' 급성심근경색보다 협심증 환자가 훨씬 많습니다.' : '';
+      items.push(li([m.label + ' ', ['b', fmt(amt), 'rise'], josa(fmt(amt), '은', '는') + ' ' + m.range + '만 보장해서 ' + d.name + '(' + d.code + ')' + josa(d.code, '은', '는') + ' 받지 못합니다.' + extra]));
+    }
+    const used = allMiss.filter(m => m.why === 'used');
+    if (used.length) {
+      const sum = [...new Set(used.map(m => m.key))].reduce((a, k) => a + inp.ins[k], 0);
+      items.push(li(['진단비 ', ['b', fmt(sum)], josa(fmt(sum), '은', '는') + ' 처음 진단 때 1번만 받아 ' + r.R + '년 차 재발에는 나오지 않습니다.']));
+    }
+    const notSp = r.steps.filter(s => s.kind === 'acute' && !s.sp);
+    for (const s of notSp) items.push(li([s.y + '년 차 입원은 산정특례(5%) 조건에 맞지 않아 급여 본인부담 20%로 계산했습니다' + (d.group === 'heart' ? '. 심장질환은 수술·시술이나 혈전용해제를 받아야 특례가 적용됩니다.' : '.')]));
+    for (const o of r.notes.spOver) items.push(li([o.y + '년 차 입원이 ' + o.days + '일이라 산정특례는 30일까지만 적용되고, 나머지는 20%를 냅니다.']));
+    if (r.notes.rehabCopay > 0) items.push(li(['재활 입원은 산정특례가 끝난 뒤라 급여의 20%를 냅니다. 이 과정에서 ', ['b', fmt(r.notes.rehabCopay), 'rise'], '입니다.']));
+    if (allMiss.some(m => m.why === 'evtOnly')) items.push(li(['혈전용해제 없이 기계적 혈전제거술만 받으면 혈전용해치료비에서 빼는 약관이 있습니다. 증권의 정의를 확인하세요.']));
+    for (const y of r.notes.limitYears) items.push(li([y.y + '년 차 ' + (y.split ? '실손 1년 한도' : '실손 입원 한도') + '를 넘어 ', ['b', fmt(y.over), 'rise'], josa(fmt(y.over), '은', '는') + ' 실손에서 받지 못합니다.']));
+    if (P && P.gen === 4 && r.notes.ownIn4 > 0) items.push(li(['4세대 실손은 비급여 입원비의 30%를 상한 없이 냅니다. 이 과정에서는 ', ['b', fmt(r.notes.ownIn4), 'rise'], '입니다.']));
+    if (r.notes.integCut > 0) items.push(li(['통합 심뇌치료비 한도를 넘어 ', ['b', fmt(r.notes.integCut), 'rise'], josa(fmt(r.notes.integCut), '은', '는') + ' 받지 못합니다.']));
+    if (r.notes.careInsBlocked) items.push(li(['가족이 간병하면 간병인 사용일당은 나오지 않는 것으로 계산했습니다.']));
+    if (t.care > 0 && t.living > 0) items.push(li(['간병비 ', ['b', fmt(t.care)], josa(fmt(t.care), '과', '와') + ' 생활비 ', ['b', fmt(t.living), 'rise'], josa(fmt(t.living), '은', '는') + ' 실손이 주지 않습니다. 진단비·간병인 일당 같은 정액 보험으로 대비합니다.']));
+    else if (t.care + t.living > 0) { const v = t.care || t.living, nm = t.care ? '간병비' : '생활비'; items.push(li([nm + ' ', ['b', fmt(v), 'rise'], josa(fmt(v), '은', '는') + ' 실손이 주지 않습니다. 진단비 같은 정액 보험으로 대비합니다.'])); }
+    for (const y of r.notes.capYears) items.push(li([y.y + '년 차 급여 본인부담 ', ['b', fmt(y.raw)], josa(fmt(y.raw), '은', '는') + ' 본인부담상한제로 ', ['b', fmt(y.copay), 'gain'], '까지만 냅니다.'], true));
+    if (!items.length) items.push(li(['이 과정에서는 보험이 못 채우는 큰 항목이 없습니다.'], true));
+    $('why').replaceChildren(...items);
+  }
+  // 10년 띠: 치료한 해와 지켜본 해를 나눠 보여 줌
+  function renderTimeline(r) {
+    const own = {};
+    for (const s of r.steps) own[s.y] = (own[s.y] || 0) + s.own;
+    const cells = [], list = [];
+    for (const row of r.rows) {
+      const y = row.y, amt = own[y] || 0;
+      const kind = row.isFirst ? 'first' : row.isRecur ? 'recur' : amt > 0 ? 'cost' : 'watch';
+      const tag = kind === 'first' ? '발병' : kind === 'recur' ? '재발' : kind === 'cost' ? '쉼' : '';
+      cells.push(h('li', { class: 'tl-c ' + kind, 'aria-label': y + '년 차 ' + ({ first: '발병·치료', recur: '재발·치료', cost: '일 못 함', watch: '치료 없음' })[kind] },
+        h('span', { class: 'tl-y' }, String(y)), h('span', { class: 'tl-t' }, tag)));
+      if (kind !== 'watch') list.push(h('li', null, h('b', null, y + '년 차 ' + ({ first: '발병', recur: '재발', cost: '일 못 한 기간' })[kind]), ' 들 돈 ' + fmt(amt)));
+    }
+    const treatYears = r.rows.filter(x => x.isFirst || x.isRecur).length;
+    $('tl').replaceChildren(
+      h('p', { class: 'tl-h' }, '발병 후 10년 중 치료비가 드는 해는 ', h('b', null, treatYears + '번'), '뿐입니다'),
+      h('ol', { class: 'tl-row' }, cells),
+      h('div', { class: 'tl-span' }, h('span', null, '주요치료비 보장 기간: 진단 후 10년')),
+      h('ul', { class: 'tl-list' }, list),
+      h('p', { class: 'tl-note' }, '빈 칸은 치료 없이 재발을 지켜보는 해입니다. 10년 내내 치료받는다는 뜻이 아닙니다.'));
+  }
+  function renderDetail(r, genLabel) {
+    const t = r.total;
+    const row = (label, v, cls) => h('tr', { class: cls || null }, h('td', null, label), h('td', null, fmt(v)));
+    const rows = [
+      h('tr', { class: 'grp' }, h('td', null, '들 돈'), h('td', null, '')),
+      row('급여 진료비 중 내 몫(특례 5%·일반 20%, 상한제)', t.copay),
+      row('비급여', t.N),
+      row('간병비(간병 ' + t.days + '일)', t.care), row('생활비', t.living), row('합계', t.need, 'sum'),
+      h('tr', { class: 'grp' }, h('td', null, '받을 보험금'), h('td', null, '')),
+      row(genLabel, t.silson), row('진단비', t.dx), row('수술·시술·혈전용해 정액', t.fixed), row('2대질환 주요치료비', t.major),
+      row('통합 심뇌치료비', t.integ), row('간병인 사용일당', t.careIns), row('합계', t.benefit, 'sum'),
+      h('tr', { class: 'gaprow' + (t.gap > 0 ? '' : ' ok') }, h('td', null, t.gap > 0 ? '부족' : '여유'), h('td', null, fmt(Math.abs(t.gap)))),
+    ];
+    $('detailTable').replaceChildren(h('tbody', null, rows));
+  }
+  function copyText(r, inp, genLabel) {
+    const t = r.total, d = r.disease, L = [];
+    L.push('[심뇌혈관 치료비 정산서] ' + d.name + ' · 중증' + (r.R ? ' + ' + r.R + '년 차 재발' : '') + ' · 발병 후 10년 추적');
+    L.push('치료비가 드는 해: 1년 차(발병)' + (r.R ? '·' + r.R + '년 차(재발)' : '') + ', 나머지 해는 치료 없이 지켜보는 기간');
+    L.push('병원비 총액 ' + fmt(t.hospital) + ' 중 건강보험이 ' + fmt(t.nhis) + ' 냄');
+    L.push('');
+    L.push('병원비·간병비 중 내 몫: ' + fmt(t.medical + t.care));
+    if (inp.silson) L.push(genLabel + josa(genLabel, '이', '가') + ' 돌려주는 돈: −' + fmt(t.silson));
+    L.push('일 못 하는 ' + offMonthsOf(r) + '개월 생활비: +' + fmt(t.living));
+    L.push(lumpLabel(t) + ': −' + fmt(t.benefit - t.silson));
+    L.push(t.gap > 0 ? '▶ 모자란 돈: ' + fmt(t.gap) : '▶ 남는 돈: ' + fmt(-t.gap));
+    L.push('');
+    L.push('[치료별 영수증] (내 부담 = 실손 받은 뒤 남는 병원비·간병비)');
+    let lastY = 0;
+    for (const s of r.steps) {
+      if (s.type === 'living') continue;
+      if (s.y !== lastY) { L.push(s.y + '년 차' + (s.y === 1 ? ' (첫 발병)' : ' (재발)')); lastY = s.y; }
+      const hosp = s.G + s.N;
+      const lump = s.pays.filter(p => p.key !== 'silson').map(p => p.label + ' ' + fmt(p.amt));
+      const scope = s.misses.filter(m => m.why === 'scope').map(m => m.label + ' 대상 아님');
+      L.push(' - ' + s.name + ': ' + (hosp ? '병원비 ' + fmt(hosp) : '병원비 기본 진료에 포함') + (s.care ? ', 간병비 ' + fmt(s.care) : '') +
+        ' → 내 부담 ' + fmt(myMoney(s)) + (lump.length ? ' / 목돈 ' + lump.join(', ') : '') + (scope.length ? ' / ' + scope.join(', ') : ''));
+    }
+    L.push('');
+    L.push('※ 건강보험 통계와 보도된 병원 비용으로 만든 예시입니다. 실제 치료와 약관에 따라 다릅니다.');
+    return L.join('\n');
+  }
+
+  function counts() {
+    const cnt = (id, keys) => {
+      const n = keys.filter(k => insWon(k) > 0).length, el = $('cnt-' + id);
+      el.textContent = n ? n + '개 입력' : '없음'; el.classList.toggle('on', n > 0);
+    };
+    cnt('dx', ['dxCere', 'dxStroke', 'dxHem', 'dxIHD', 'dxAMI']);
+    cnt('fixed', ['surgCere', 'surgHeart', 'thrombo']);
+    cnt('major', ['major2']);
+    cnt('care', ['careIns']);
+    const s = $('cnt-silson'); s.textContent = S.gen ? S.gen + '세대' : '없음'; s.classList.toggle('on', S.gen > 0);
+    const ig = $('cnt-integ'); ig.textContent = S.integOn ? '10년 ' + fmt(wonOf($('ig-total').value) || 0) : '없음'; ig.classList.toggle('on', S.integOn);
+  }
+  function situ() {
+    const d = disOf(), R = +$('recurYear').value;
+    document.querySelectorAll('[data-dis]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dis === S.dis)));
+    document.querySelectorAll('#recurSeg [data-recur]').forEach(b => b.setAttribute('aria-pressed', String(!!+b.dataset.recur === S.recur)));
+    $('recurYearField').hidden = !S.recur; $('m2Field').hidden = !S.recur; $('phase-recur').hidden = !S.recur;
+    $('recurLabel').textContent = R + '년 차';
+    $('capHint').textContent = '건강보험 급여 본인부담은 1년에 ' + fmt(C.CAPS[+$('capIdx').value].cap) + '까지만 냅니다(본인부담상한제 2026년).';
+    $('disHint').textContent = d.name + ' 질병코드 ' + d.code + ' · ' + (d.group === 'brain' ? '뇌혈관질환' : '허혈성심장질환') + '. 질환을 바꾸면 일 못 하는 기간도 기본값(' + d.months[0] + '개월·' + d.months[1] + '개월)으로 바뀝니다.';
+  }
+  function update() { situ(); counts(); render(); }
+  function newDisease(id, keepMonths) {
+    S.dis = id; S.proc = C.defaultProcess(id); S.store = { first: {}, recur: {} };
+    if (!keepMonths) { const d = disOf(); $('m1').value = String(d.months[0]); $('m2').value = String(d.months[1]); }
+    renderProc('first'); renderProc('recur'); renderCards();
+    const g = disOf().group; if (g !== factTab) { factTab = g; renderFacts(); }
+  }
+
+  // ── 이벤트 ──
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.ftab) { factTab = b.dataset.ftab; renderFacts(); return; }
+    if (b.dataset.go) { if (b.dataset.go !== S.dis) { newDisease(b.dataset.go); update(); } $('sec-situ').scrollIntoView({ block: 'start' }); return; }
+    if (b.dataset.dis) { if (b.dataset.dis !== S.dis) { newDisease(b.dataset.dis); update(); } return; }
+    if (b.dataset.grp) {
+      const ph = b.dataset.ph, v = b.dataset.val, sel = S.proc[ph], d = disOf();
+      if (b.dataset.grp === 'rehab') sel.rehab = +v;
+      else if (d.multi) { const i = sel.acute.indexOf(v); if (i >= 0) sel.acute.splice(i, 1); else sel.acute.push(v); }
+      else sel.acute = v === 'none' ? [] : [v];
+      syncProc(ph); renderCards(); update(); return;
+    }
+    if (b.dataset.recur != null && b.closest('#recurSeg')) { S.recur = !!+b.dataset.recur; update(); return; }
+    if (b.dataset.gen != null) { S.gen = +b.dataset.gen; fillSilsonFields(); update(); return; }
+    if (b.dataset.integ != null) {
+      S.integOn = !!+b.dataset.integ;
+      document.querySelectorAll('#integSeg [data-integ]').forEach(x => x.setAttribute('aria-pressed', String(!!+x.dataset.integ === S.integOn)));
+      $('integFields').hidden = !S.integOn; update(); return;
+    }
+    const modeSeg = b.closest('[data-mode]');
+    if (modeSeg && b.dataset.v) {
+      S.modes[modeSeg.dataset.mode] = b.dataset.v;
+      modeSeg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      update(); return;
+    }
+    if (b.dataset.try) {
+      const same = tryKey === b.dataset.try && tryNo === +b.dataset.no;
+      if (same) { tryKey = null; render(); return; }
+      tryKey = b.dataset.try; tryNo = +b.dataset.no; tryBefore = window.__last.total.gap;
+      const grp = $('i-' + tryKey).closest('details'); if (grp) grp.open = true;
+      render();
+      const el = $('tryIn'); if (el) el.focus();
+      return;
+    }
+    if (b.dataset.edit) { toggleEdit(b.dataset.edit); return; }
+    const cardBox = b.closest('[data-card]');
+    if (cardBox && b.dataset.csp != null) {
+      const c = findCard(cardBox.dataset.card);
+      c.sp = !!+b.dataset.csp; c.spTouched = true;
+      b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      refreshCard(c); update(); return;
+    }
+    if (b.id === 'resetCards') { newDisease(S.dis, true); update(); return; }
+    if (b.id === 'fillSample') {
+      const sample = { dxHem: 3000, dxAMI: 3000 };
+      for (const k of INS_KEYS) { $('i-' + k).value = sample[k] != null ? String(sample[k]) : ''; $('i-' + k).closest('.field').classList.remove('invalid'); }
+      $('g-dx').open = true;
+      update(); return;
+    }
+    if (b.id === 'clearIns') {
+      for (const k of INS_KEYS) { $('i-' + k).value = ''; $('i-' + k).closest('.field').classList.remove('invalid'); }
+      S.integOn = false; document.querySelectorAll('#integSeg [data-integ]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.integ === '0'))); $('integFields').hidden = true;
+      update(); return;
+    }
+    if (b.id === 'dockBtn') { $('answer').scrollIntoView({ block: 'start' }); return; }
+    if (b.id === 'copyBtn') { doCopy(); return; }
+  });
+  document.addEventListener('change', e => {
+    if (['recurYear', 'capIdx', 'careSel'].includes(e.target.id)) update();
+  });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    $('copyStatus').textContent = ''; $('copyArea').hidden = true;
+    if (el.id === 'tryIn') {
+      const k = el.dataset.tk, v = el.value.trim() === '' ? 0 : C.num(el.value), ok = isFinite(v) && v >= 0;
+      el.closest('.inwrap').classList.toggle('bad', !ok);
+      $('i-' + k).value = el.value; $('i-' + k).closest('.field').classList.toggle('invalid', !ok);
+      counts(); render({ keepReceipts: true }); return;
+    }
+    if (el.dataset.cf) {
+      const c = findCard(el.closest('[data-card]').dataset.card), k = el.dataset.cf;
+      const isDay = k === 'days' || k === 'icu';
+      const v = C.num(el.value), ok = isFinite(v) && v >= 0 && v <= (isDay ? 366 : 1e6);
+      el.closest('.field').classList.toggle('invalid', !ok);
+      if (ok) c[k] = isDay ? Math.round(v) : Math.round(v * M);
+      refreshCard(c); update(); return;
+    }
+    if (el.dataset.ins || el.dataset.ig || el.dataset.so) {
+      const v = el.value.trim() === '' ? 0 : C.num(el.value), ok = isFinite(v) && v >= 0 && (!el.dataset.so || !/^r[gn]$/.test(el.dataset.so) || v <= 100);
+      el.closest('.field').classList.toggle('invalid', !ok);
+      counts(); render(); return;
+    }
+    if (['monthly', 'm1', 'm2'].includes(el.id)) render();
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target.id !== 'tryIn') return;
+    tryKey = null;
+    setTimeout(() => render(), 0);
+  });
+  document.addEventListener('keydown', e => { if (e.target.id === 'tryIn' && e.key === 'Enter') e.target.blur(); });
+  function doCopy() {
+    const text = lastText, st = $('copyStatus'), area = $('copyArea');
+    area.hidden = true;
+    const done = () => { st.className = 'status'; st.textContent = '복사했습니다. 카톡 대화창에 붙여 넣으세요.'; };
+    const fallback = () => {
+      area.value = text; area.hidden = false; area.focus(); area.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (err) {}
+      if (ok) { done(); area.hidden = true; } else { st.className = 'status error'; st.textContent = '자동 복사가 안 되는 화면입니다. 아래 글을 길게 눌러 복사하세요.'; }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
+    } catch (err) { fallback(); }
+  }
+
+  // ── 시작 ──
+  renderFacts();
+  fillSilsonFields();
+  renderProc('first'); renderProc('recur');
+  renderCards();
+  update();
+  window.__cv = { S, render, readInput, cards, findCard, copy: () => lastText };
+})();
+</script>
+</body></html>

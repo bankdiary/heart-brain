@@ -1,0 +1,8 @@
+{
+  "name": "심뇌혈관 치료비 계산기",
+  "description": "뇌졸중과 심장질환 발병 후 10년간의 첫 치료비, 재발 치료비, 간병비, 생활비를 계산하고 가입한 보험의 실손·진단비·수술비·주요치료비로 대비되는 금액을 비교하는 상담 계산기입니다.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
